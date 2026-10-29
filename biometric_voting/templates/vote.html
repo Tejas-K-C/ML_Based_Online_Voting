@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Digital Ballot — SecureVote Tri-Modal Biometrics</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}"/>
+</head>
+<body>
+  <div class="bg-grid"></div>
+  <div class="ambient-glow glow-top"></div>
+
+  <!-- Navbar -->
+  <nav class="navbar">
+    <a href="/" class="nav-brand">
+      <div class="nav-logo-icon">🗳️</div>
+      <div class="nav-logo-text">Secure<span>Vote</span></div>
+    </a>
+    <div class="nav-links">
+      <span class="nav-status-pill">
+        <span class="status-dot"></span>
+        Ballot Session Sealed
+      </span>
+    </div>
+  </nav>
+
+  <main class="main-wrapper">
+    <div class="glass-panel" style="max-width: 780px; margin: 0 auto;">
+      <div class="panel-header">
+        <span class="panel-badge cyan">Official Ballot</span>
+        <h1 class="panel-title">Cast Your Official Vote</h1>
+        <p class="panel-desc">
+          Authorized Voter: <strong style="color: var(--cyan);">{{ voter_name }}</strong>. 
+          Select one candidate below. This action is irreversible and cryptographically sealed.
+        </p>
+      </div>
+
+      <div id="duplicateAlertBox" class="security-alert-box" style="display: none;">
+        <div class="alert-icon">🚫</div>
+        <div class="alert-content">
+          <h4>DUPLICATE VOTING PREVENTED</h4>
+          <p id="alertBody">A vote has already been recorded for your voter identity.</p>
+        </div>
+      </div>
+
+      <form id="voteForm">
+        <div class="candidate-grid">
+          {% for candidate in candidates %}
+          <label class="candidate-card">
+            <input type="radio" name="candidate" value="{{ candidate }}" required />
+            <div class="cand-indicator"></div>
+            <div class="cand-info">
+              <h3>{{ candidate }}</h3>
+              <p>Certified Registered Candidate / Party Option</p>
+            </div>
+          </label>
+          {% endfor %}
+        </div>
+
+        <div style="text-align: center; margin-top: 2rem;">
+          <button type="submit" class="btn btn--primary btn--lg" id="voteBtn" style="min-width: 280px;">
+            🗳️ Submit Official Ballot
+          </button>
+        </div>
+      </form>
+
+      <div id="resultBox" class="score-breakdown-card" style="display: none; text-align: center; margin-top: 2rem;">
+        <h3 id="resultTitle" style="font-family: var(--font-display); font-size: 1.4rem; color: #34d399; margin-bottom: 0.5rem;">
+          ✓ Vote Cast Successfully!
+        </h3>
+        <p id="resultMsg" style="font-size: 0.95rem; color: var(--text-sub);"></p>
+        <p style="font-size: 0.8rem; color: var(--text-dim); margin-top: 1rem;">
+          A digital confirmation receipt has been dispatched to your email. Redirecting...
+        </p>
+      </div>
+
+      <p style="text-align: center; font-size: 0.78rem; color: var(--text-dim); margin-top: 2rem;">
+        🔒 Single-Vote Guarantee: Database row-lock and cryptographic signature ensure zero duplicate votes can ever be recorded.
+      </p>
+    </div>
+  </main>
+
+  <script>
+    // Radio selection visual toggle
+    document.querySelectorAll('input[name="candidate"]').forEach(radio => {
+      radio.addEventListener('change', () => {
+        document.querySelectorAll('.candidate-card').forEach(c => c.classList.remove('selected'));
+        radio.closest('.candidate-card').classList.add('selected');
+      });
+    });
+
+    document.getElementById('voteForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById('voteBtn');
+      const box = document.getElementById('resultBox');
+      const dupAlert = document.getElementById('duplicateAlertBox');
+      const candGrid = document.querySelector('.candidate-grid');
+
+      const selected = document.querySelector('input[name="candidate"]:checked');
+      if (!selected) {
+        alert('Please select a candidate before submitting.');
+        return;
+      }
+
+      if (!confirm(`Are you certain you want to cast your vote for "${selected.value}"? This action is permanent and cannot be altered.`)) {
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = '⏳ Cryptographically Sealing Vote...';
+
+      const data = new FormData(e.target);
+      try {
+        const res = await fetch('/vote', { method: 'POST', body: data });
+        const json = await res.json();
+
+        if (json.status === 'success') {
+          candGrid.style.display = 'none';
+          btn.style.display = 'none';
+          box.style.display = 'block';
+          document.getElementById('resultMsg').textContent = json.message;
+          setTimeout(() => {
+            window.location.href = '/results';
+          }, 3000);
+        } else {
+          dupAlert.style.display = 'flex';
+          document.getElementById('alertBody').textContent = json.message || 'Duplicate voting prevented.';
+          candGrid.style.display = 'none';
+          btn.style.display = 'none';
+          setTimeout(() => {
+            window.location.href = '/results';
+          }, 3500);
+        }
+      } catch (err) {
+        alert('Error casting ballot. Check network connection.');
+        btn.disabled = false;
+        btn.textContent = '🗳️ Submit Official Ballot';
+      }
+    });
+  </script>
+</body>
+</html>

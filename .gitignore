@@ -1,0 +1,32 @@
+# Virtual Environments
+biometric_env/
+venv/
+env/
+.env
+
+# Nested duplicate directory
+biometric_voting_fixed (1)/
+
+# Python bytecode & cache
+__pycache__/
+*.py[cod]
+*$py.class
+*.pyc
+
+# Large executables & binaries
+*.exe
+cloudflared.exe
+
+# Node modules
+node_modules/
+tejas/node_modules/
+
+# Temporary files & logs
+scratch/
+*.log
+
+# IDE & OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

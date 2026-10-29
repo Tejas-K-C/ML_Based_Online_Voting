@@ -1,0 +1,15 @@
+flask==3.0.3
+opencv-python==4.10.0.84
+opencv-contrib-python==4.10.0.84
+numpy==1.26.4
+scipy==1.17.1
+scikit-learn==1.5.1
+mysql-connector-python==9.0.0
+Pillow==10.4.0
+cryptography==43.0.0
+joblib==1.4.2
+matplotlib==3.9.1
+seaborn==0.13.2
+pyfingerprint==1.0.2
+insightface==1.0.1
+onnxruntime==1.26.0

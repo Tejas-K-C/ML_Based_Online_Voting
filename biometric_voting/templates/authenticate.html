@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Authenticate Voter — SecureVote Tri-Modal Biometrics</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}"/>
+  <script src="{{ url_for('static', filename='mantra_client.js') }}"></script>
+  <script src="{{ url_for('static', filename='capture.js') }}"></script>
+  <script src="{{ url_for('static', filename='biometric_score.js') }}"></script>
+</head>
+<body>
+  <div class="bg-grid"></div>
+  <div class="ambient-glow glow-top"></div>
+
+  <!-- Navbar -->
+  <nav class="navbar">
+    <a href="/" class="nav-brand">
+      <div class="nav-logo-icon">🗳️</div>
+      <div class="nav-logo-text">Secure<span>Vote</span></div>
+    </a>
+    <div class="nav-links">
+      <a href="/register" class="nav-link">Register</a>
+      <a href="/authenticate" class="nav-link active">Authenticate</a>
+      <a href="/results" class="nav-link">Results</a>
+    </div>
+  </nav>
+
+  <main class="main-wrapper">
+    <div class="glass-panel" style="max-width: 1180px; margin: 0 auto;">
+      <div class="panel-header">
+        <span class="panel-badge emerald">Strict Biometric Gate</span>
+        <h1 class="panel-title">Voter Biometric Authentication</h1>
+        <p class="panel-desc">
+          Only voters passing Facial Recognition, Mantra MFS110 Fingerprint, and Voice Verification above calibrated thresholds are authorized to vote.
+        </p>
+      </div>
+
+      <!-- Stepper Pipeline -->
+      <div class="stepper">
+        <div class="step-item active" id="step1">
+          <span class="step-num">1</span>
+          <span>Aadhaar Check</span>
+        </div>
+        <span class="step-arrow">→</span>
+        <div class="step-item" id="step2">
+          <span class="step-num">2</span>
+          <span>Tri-Modal Biometrics</span>
+        </div>
+        <span class="step-arrow">→</span>
+        <div class="step-item" id="step3">
+          <span class="step-num">3</span>
+          <span>2FA OTP Verification</span>
+        </div>
+        <span class="step-arrow">→</span>
+        <div class="step-item" id="step4">
+          <span class="step-num">4</span>
+          <span>Access Ballot</span>
+        </div>
+      </div>
+
+      <!-- High-Visibility Duplicate Vote / Security Alert Banner -->
+      <div id="duplicateAlertBox" class="security-alert-box" style="display: none;">
+        <div class="alert-icon">🚫</div>
+        <div class="alert-content">
+          <h4 id="alertHeading">DUPLICATE VOTING BLOCKED</h4>
+          <p id="alertBody">
+            This voter has already cast their vote in this election. Voting twice is strictly prohibited by law.
+          </p>
+        </div>
+      </div>
+
+      <!-- Registration Success Banner (if arrived from registration) -->
+      <div id="regSuccessBanner" style="display: none; background: rgba(16, 185, 129, 0.12); border: 1px solid var(--emerald); border-radius: var(--radius-md); padding: 0.9rem 1.2rem; margin-bottom: 1.5rem; text-align: center; color: #34d399; font-weight: 600;">
+        ✓ Registration completed! Please authenticate your biometrics below to cast your ballot.
+      </div>
+
+      <form id="authForm">
+        <!-- ── Step 1: Aadhaar Identification ── -->
+        <section class="flow-step is-active" data-flow-step="1">
+        <div class="input-group" style="max-width: 450px; margin: 0 auto 1.8rem;">
+          <label class="input-label" for="aadhaar">
+            Your 12-Digit Aadhaar Number
+            <span>Required for 1:1 Biometric Matching</span>
+          </label>
+          <input type="text" id="aadhaar" name="aadhaar" class="input-field" placeholder="Enter 12-digit Aadhaar number" maxlength="12" pattern="\d{12}" required autofocus style="text-align: center; letter-spacing: 0.15em; font-family: var(--font-mono); font-size: 1.25rem; font-weight: 600;" />
+        </div>
+
+          <div class="flow-nav">
+            <span class="flow-hint" id="step1Hint">Enter your 12-digit Aadhaar number to begin.</span>
+            <button type="button" class="btn btn--primary" id="toStep2Btn" disabled>
+              Continue to Biometrics →
+            </button>
+          </div>
+        </section>
+
+        <!-- ── Step 2: Tri-Modal Biometrics Verification Grid ── -->
+        <section class="flow-step" data-flow-step="2">
+        <div class="biometric-grid">
+          <!-- 1. Facial Recognition Gate (Threshold >= 60%) -->
+          <div class="bio-card" id="faceCard">
+            <div class="bio-header">
+              <div class="bio-title-wrap">
+                <span class="bio-icon">📷</span>
+                <span class="bio-title">1. Face Recognition</span>
+              </div>
+              <span class="bio-badge" id="faceBadge">Gate: >= 60%</span>
+            </div>
+
+            <div class="camera-container">
+              <video id="faceVideo" class="camera-feed" autoplay playsinline muted></video>
+              <canvas id="faceCanvas" style="display: none;"></canvas>
+              <div class="face-reticle" id="faceReticle"></div>
+              <div class="scanner-sweep-line" id="faceLaser"></div>
+              <div class="camera-placeholder" id="cameraPlaceholder">
+                <div class="ph-icon">👤</div>
+                <span>Click "Start Camera" to align face</span>
+              </div>
+            </div>
+
+            <div class="btn-group-row">
+              <button type="button" id="startCameraBtn" class="btn btn--outline btn--sm">
+                🎥 Start Camera
+              </button>
+              <button type="button" id="captureFaceBtn" class="btn btn--primary btn--sm" disabled>
+                📸 Verify Face
+              </button>
+            </div>
+            <input type="hidden" id="faceImageData" name="face_image_data" value="" />
+            <div id="faceStatus" class="bio-feedback-text">Camera stream ready for live facial verification</div>
+            <div class="bio-match" id="faceMatch" hidden>
+              <div class="bio-match-head">
+                <span class="bio-match-label">Match vs your enrolment</span>
+                <span class="bio-match-value" id="faceMatchValue">—</span>
+              </div>
+              <div class="bio-match-track"><div class="bio-match-fill" id="faceMatchBar"></div></div>
+              <div class="bio-match-note" id="faceMatchNote"></div>
+            </div>
+          </div>
+
+          <!-- 2. Mantra MFS110 Fingerprint Verification (Threshold >= 50%) -->
+          <div class="bio-card" id="fpCard">
+            <div class="bio-header">
+              <div class="bio-title-wrap">
+                <span class="bio-icon">🖐️</span>
+                <span class="bio-title">2. Mantra Fingerprint</span>
+              </div>
+              <span class="bio-badge" id="fpBadge">Gate: >= 50%</span>
+            </div>
+
+            <div class="mantra-sensor-window" id="fpSensorWindow">
+              <div class="mantra-laser-line" id="fpLaser"></div>
+              <img id="fpPreviewImg" class="fingerprint-preview-img" alt="Captured Fingerprint" />
+              <div class="sensor-placeholder" id="fpPlaceholder">
+                <div class="sensor-icon">🖐️</div>
+                <span id="fpSensorStatus">Ready for optical scan</span>
+              </div>
+            </div>
+
+            <button type="button" id="mantraScanBtn" class="btn btn--mantra btn--sm">
+              🔴 Verify Fingerprint on Mantra MFS110
+            </button>
+
+            <input type="hidden" id="fpImageData" name="fingerprint_image_data" value="" />
+            <div id="fpStatus" class="bio-feedback-text">Place finger on Mantra optical sensor</div>
+            <div class="bio-match" id="fingerprintMatch" hidden>
+              <div class="bio-match-head">
+                <span class="bio-match-label">Match vs your enrolment</span>
+                <span class="bio-match-value" id="fingerprintMatchValue">—</span>
+              </div>
+              <div class="bio-match-track"><div class="bio-match-fill" id="fingerprintMatchBar"></div></div>
+              <div class="bio-match-note" id="fingerprintMatchNote"></div>
+            </div>
+          </div>
+
+          <!-- 3. Speaker Voice Identification (Threshold >= 50%) -->
+          <div class="bio-card" id="voiceCard">
+            <div class="bio-header">
+              <div class="bio-title-wrap">
+                <span class="bio-icon">🎙️</span>
+                <span class="bio-title">3. Speaker Voice</span>
+              </div>
+              <span class="bio-badge" id="voiceBadge">Gate: >= 50%</span>
+            </div>
+
+            <div class="voice-sensor-window" id="voiceSensorWindow">
+              <button type="button" id="recordVoiceBtn" class="mic-circle-btn">
+                🎙️
+              </button>
+              <div class="waveform-wrap" id="waveformWrap">
+                <div class="waveform-bar"></div>
+                <div class="waveform-bar"></div>
+                <div class="waveform-bar"></div>
+                <div class="waveform-bar"></div>
+                <div class="waveform-bar"></div>
+              </div>
+              <span id="voicePromptText" style="font-size: 0.8rem; color: var(--text-sub); text-align: center; max-width: 220px;">
+                Speak: <em>"I verify my identity to cast my vote on SecureVote"</em>
+              </span>
+            </div>
+
+            <div class="bio-feedback-text" id="voiceStatus">Click the microphone to speak for 3 seconds</div>
+            <div class="bio-match" id="voiceMatch" hidden>
+              <div class="bio-match-head">
+                <span class="bio-match-label">Match vs your enrolment</span>
+                <span class="bio-match-value" id="voiceMatchValue">—</span>
+              </div>
+              <div class="bio-match-track"><div class="bio-match-fill" id="voiceMatchBar"></div></div>
+              <div class="bio-match-note" id="voiceMatchNote"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ── Section 3: Live Multi-Biometric Score Card ── -->
+        <div id="scoreCard" class="score-breakdown-card" style="display: none;">
+          <div class="score-header">
+            <span style="font-family: var(--font-display); font-size: 1.15rem; font-weight: 700; color: var(--text-main);">
+              Biometric Matching Confidence Scores
+            </span>
+            <span id="overallDecisionPill" class="panel-badge cyan">Evaluating...</span>
+          </div>
+          <div class="score-grid">
+            <!-- Face Score -->
+            <div class="score-item" id="scoreItemFace">
+              <div class="score-item-label">
+                <span>Facial Match</span>
+                <span>Gate: 60%</span>
+              </div>
+              <div class="score-item-value">
+                <span id="valFaceScore">0%</span>
+              </div>
+              <div class="score-bar-track">
+                <div class="score-bar-fill" id="barFaceScore" style="width: 0%;"></div>
+              </div>
+            </div>
+
+            <!-- Fingerprint Score -->
+            <div class="score-item" id="scoreItemFp">
+              <div class="score-item-label">
+                <span>Fingerprint Minutiae</span>
+                <span>Gate: 50%</span>
+              </div>
+              <div class="score-item-value">
+                <span id="valFpScore">0%</span>
+              </div>
+              <div class="score-bar-track">
+                <div class="score-bar-fill" id="barFpScore" style="width: 0%;"></div>
+              </div>
+            </div>
+
+            <!-- Voice Score -->
+            <div class="score-item" id="scoreItemVoice">
+              <div class="score-item-label">
+                <span>Vocal Tract Match</span>
+                <span>Gate: 50%</span>
+              </div>
+              <div class="score-item-value">
+                <span id="valVoiceScore">0%</span>
+              </div>
+              <div class="score-bar-track">
+                <div class="score-bar-fill" id="barVoiceScore" style="width: 0%;"></div>
+              </div>
+            </div>
+
+            <!-- Fused Score -->
+            <div class="score-item" id="scoreItemFusion">
+              <div class="score-item-label">
+                <span>Multi-Biometric Fusion</span>
+                <span>Gate: 60%</span>
+              </div>
+              <div class="score-item-value">
+                <span id="valFusedScore">0%</span>
+              </div>
+              <div class="score-bar-track">
+                <div class="score-bar-fill" id="barFusedScore" style="width: 0%;"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ── Main Authenticate Button ── -->
+        <div style="text-align: center; margin-top: 1.5rem;" id="mainAuthAction">
+          <button type="submit" id="submitAuthBtn" class="btn btn--primary btn--lg" style="min-width: 320px;">
+            🔒 Authenticate Biometrics & Verify
+          </button>
+          <p style="font-size: 0.8rem; color: var(--text-dim); margin-top: 0.6rem;">
+            Voter must pass Face (>=60%), Fingerprint (>=50%), and Voice (>=50%) to receive the 2FA ballot OTP.
+          </p>
+        </div>
+
+          <div class="flow-nav">
+            <button type="button" class="btn btn--ghost" id="backToStep1Btn">← Back</button>
+          </div>
+        </section>
+
+        <!-- ── Step 3: 2FA Email OTP Verification ── -->
+        <section class="flow-step" data-flow-step="3">
+        <div id="otpSection" class="otp-card" style="display: none;">
+          <h3 style="font-family: var(--font-display); font-size: 1.4rem; font-weight: 700; color: var(--cyan); margin-bottom: 0.4rem;">
+            🔐 Two-Factor Email OTP Verification
+          </h3>
+          <p id="otpPromptMessage" style="font-size: 0.9rem; color: var(--text-sub); max-width: 500px; margin: 0 auto;">
+            Biometrics Verified! For final ballot authorization, a 6-digit OTP code has been sent to your registered email.
+          </p>
+
+          <div class="otp-inputs">
+            <input type="text" class="otp-digit" id="otpDigit1" maxlength="1" autofocus />
+            <input type="text" class="otp-digit" id="otpDigit2" maxlength="1" />
+            <input type="text" class="otp-digit" id="otpDigit3" maxlength="1" />
+            <input type="text" class="otp-digit" id="otpDigit4" maxlength="1" />
+            <input type="text" class="otp-digit" id="otpDigit5" maxlength="1" />
+            <input type="text" class="otp-digit" id="otpDigit6" maxlength="1" />
+          </div>
+
+          <div style="display: flex; gap: 0.8rem; justify-content: center; align-items: center; margin-top: 1rem;">
+            <button type="button" id="confirmOtpBtn" class="btn btn--primary">
+              ✓ Verify 2FA & Access Ballot
+            </button>
+            <button type="button" id="resendOtpBtn" class="btn btn--ghost">
+              ↻ Resend OTP
+            </button>
+          </div>
+          <div id="otpErrorText" class="bio-feedback-text error" style="margin-top: 0.6rem;"></div>
+        </div>
+        </section>
+      </form>
+    </div>
+  </main>
+
+  <script>
+    // State variables
+    let faceCaptured = false;
+    let fpCaptured = false;
+    let voiceBlob = null;
+    let activeAadhaar = '';
+
+    // ── Progressive flow: one stage on screen at a time ──
+    function goToStep(step) {
+      document.querySelectorAll('.flow-step').forEach((el) => {
+        el.classList.toggle('is-active', Number(el.dataset.flowStep) === step);
+      });
+      for (let i = 1; i <= 4; i += 1) {
+        const indicator = document.getElementById('step' + i);
+        if (!indicator) continue;
+        indicator.classList.toggle('active', i === step);
+        indicator.classList.toggle('completed', i < step);
+      }
+      refreshFlowGates();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function refreshFlowGates() {
+      const aadhaar = document.getElementById('aadhaar').value.trim();
+      const aadhaarOk = /^\d{12}$/.test(aadhaar);
+      document.getElementById('toStep2Btn').disabled = !aadhaarOk;
+      document.getElementById('step1Hint').textContent = aadhaarOk
+        ? 'Aadhaar accepted — continue to biometrics.'
+        : 'Enter your 12-digit Aadhaar number to begin.';
+    }
+
+    // Shared capture widgets (see static/capture.js)
+    const mantra = new MantraScanner({
+      actionType: 'authenticate',
+      hiddenInputEl: document.getElementById('fpImageData')
+    });
+
+    const faceCapture = new SecureVote.CameraCapture({
+      startMessage: 'Face centered. Click "Verify Face" to capture snapshot.',
+      errorMessage: 'Webcam permission denied.',
+      captureMessage: '✓ Live facial verification snapshot captured!',
+      captureBadge: '✓ Ready'
+    });
+
+    const fingerprintCapture = new SecureVote.MantraCapture(mantra, {
+      idleButtonText: '🔴 Verify Fingerprint on Mantra MFS110',
+      waitingMessage: 'Place your registered finger firmly on the Mantra MFS110 optical prism...',
+      successMessage: '✓ Optical fingerprint captured!',
+      successBadge: '✓ Scanned'
+    });
+
+    const voiceRecorder = new SecureVote.VoiceRecorder({
+      recordingPrompt: '<span style="color:#f59e0b;font-weight:700;">🔴 SPEAK: "I verify my identity to cast my vote on SecureVote"</span>',
+      tickMessage: (remaining) => `Verifying acoustic resonance... ${remaining}s left`,
+      successMessage: '✓ Speaker voice sample captured for acoustic verification!',
+      errorMessage: 'Microphone access denied.',
+      onComplete: (blob) => { voiceBlob = blob; scorer.voice(blob); }
+    });
+
+    // Live per-modality percentages (see static/biometric_score.js)
+    const scorer = new SecureVote.BiometricScorer({ mode: 'authenticate' });
+
+    // Handle pre-filled Aadhaar from registration
+    const urlParams = new URLSearchParams(window.location.search);
+    if (urlParams.get('aadhaar')) {
+      document.getElementById('aadhaar').value = urlParams.get('aadhaar');
+    }
+    if (urlParams.get('registered')) {
+      document.getElementById('regSuccessBanner').style.display = 'block';
+    }
+
+    // ── Flow navigation ──
+    document.getElementById('toStep2Btn').addEventListener('click', () => goToStep(2));
+    document.getElementById('backToStep1Btn').addEventListener('click', () => goToStep(1));
+    document.getElementById('aadhaar').addEventListener('input', () => {
+      scorer.reset();
+      refreshFlowGates();
+    });
+    refreshFlowGates();
+
+    // Check Mantra Hardware Status on Load
+    async function checkMantraStatus() {
+      const res = await mantra.checkDeviceStatus();
+      const badge = document.getElementById('fpBadge');
+      const sensorText = document.getElementById('fpSensorStatus');
+      const detail = document.getElementById('fpStatus');
+      if (res && res.ready) {
+        badge.className = 'bio-badge ready';
+        badge.textContent = 'MFS110 Ready';
+        sensorText.textContent = 'Place your finger on the sensor';
+        detail.textContent = res.message || 'MFS110 optical sensor online';
+      } else {
+        badge.className = 'bio-badge';
+        badge.textContent = 'Mantra Offline';
+        sensorText.textContent = 'Scanner not ready';
+        detail.textContent = (res && res.message) || 'Scanner is not ready.';
+      }
+    }
+    checkMantraStatus();
+
+    // ── Face Camera Stream & Capture ──
+    document.getElementById('startCameraBtn').addEventListener('click', () => {
+      faceCapture.start();
+    });
+
+    document.getElementById('captureFaceBtn').addEventListener('click', () => {
+      faceCaptured = faceCapture.capture();
+      if (faceCaptured) scorer.face();
+    });
+
+    // ── Mantra Fingerprint Verification ──
+    document.getElementById('mantraScanBtn').addEventListener('click', async () => {
+      const result = await fingerprintCapture.scan();
+      fpCaptured = Boolean(result && result.success);
+      if (fpCaptured) scorer.fingerprint();
+    });
+
+
+
+    // ── Voice Recording (PCM WAV) ──
+    document.getElementById('recordVoiceBtn').addEventListener('click', () => {
+      voiceRecorder.record();
+    });
+
+    // ── Submit Authentication & Strict Tri-Modal Score Gate ──
+    document.getElementById('authForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const dupAlert = document.getElementById('duplicateAlertBox');
+      const dupHead = document.getElementById('alertHeading');
+      const dupBody = document.getElementById('alertBody');
+      const submitBtn = document.getElementById('submitAuthBtn');
+      const scoreCard = document.getElementById('scoreCard');
+
+      dupAlert.style.display = 'none';
+      const aadhaar = document.getElementById('aadhaar').value.trim();
+      activeAadhaar = aadhaar;
+
+      if (aadhaar.length !== 12 || !/^\d+$/.test(aadhaar)) {
+        alert('Please enter a valid 12-digit Aadhaar number.');
+        return;
+      }
+
+      if (!document.getElementById('fpImageData').value && !fpCaptured) {
+        alert('Fingerprint Required: Please scan your fingerprint on Mantra MFS110 or select a test print.');
+        return;
+      }
+
+      submitBtn.disabled = true;
+      submitBtn.textContent = '⏳ Evaluating Tri-Modal Biometrics & AI Decision Fusion...';
+
+      const formData = new FormData(e.target);
+      if (voiceBlob) {
+        formData.append('voice_audio', voiceBlob, 'voice_auth.wav');
+      }
+
+      try {
+        const res = await fetch('/authenticate', { method: 'POST', body: formData });
+        const json = await res.json();
+
+        // Update Live Biometric Score Breakdown Card
+        scoreCard.style.display = 'block';
+        updateScoreMeter('Face', json.face_score, 60);
+        updateScoreMeter('Fp', json.fp_score, 50);
+        updateScoreMeter('Voice', json.voice_score, 50);
+        updateScoreMeter('Fused', json.fused_score, 60);
+
+        if (json.is_duplicate || json.is_duplicate_vote) {
+          dupAlert.style.display = 'flex';
+          dupHead.textContent = 'DUPLICATE VOTING STRICTLY PROHIBITED';
+          dupBody.textContent = json.message;
+          document.getElementById('overallDecisionPill').className = 'panel-badge rose';
+          document.getElementById('overallDecisionPill').textContent = 'Duplicate Blocked';
+          submitBtn.disabled = false;
+          submitBtn.textContent = '🔒 Authenticate Biometrics & Verify';
+          return;
+        }
+
+        if (json.status === 'otp_required') {
+          // All 3 biometric scores passed! Proceed to 2FA OTP
+          goToStep(3);
+
+          document.getElementById('overallDecisionPill').className = 'panel-badge emerald';
+          document.getElementById('overallDecisionPill').textContent = '✓ Tri-Modal Biometrics Passed';
+
+          document.getElementById('otpPromptMessage').innerHTML = 
+            `All 3 Biometrics Verified with High Precision! A 6-digit 2FA OTP has been dispatched to <strong>${json.masked_email}</strong>.`;
+          document.getElementById('otpSection').style.display = 'block';
+          document.getElementById('mainAuthAction').style.display = 'none';
+
+          setupOtpDigitInputs();
+        } else if (json.status === 'success') {
+          // Direct ballot redirect if OTP is disabled
+          window.location.href = json.redirect || '/vote';
+        } else {
+          // Verification Failed: One or more biometric modalities below threshold
+          document.getElementById('overallDecisionPill').className = 'panel-badge rose';
+          document.getElementById('overallDecisionPill').textContent = 'Biometric Gate Failed';
+
+          dupAlert.style.display = 'flex';
+          dupHead.textContent = 'BIOMETRIC VERIFICATION FAILED';
+          dupBody.textContent = json.message || 'One or more biometric modalities did not meet required security thresholds.';
+          submitBtn.disabled = false;
+          submitBtn.textContent = '🔒 Authenticate Biometrics & Verify';
+        }
+      } catch (err) {
+        alert('Server communication error during authentication');
+        submitBtn.disabled = false;
+        submitBtn.textContent = '🔒 Authenticate Biometrics & Verify';
+      }
+    });
+
+    function updateScoreMeter(name, score, threshold) {
+      const valEl = document.getElementById(`val${name}Score`);
+      const barEl = document.getElementById(`bar${name}Score`);
+      if (!valEl || !barEl) return;
+
+      const num = score !== undefined && score !== null ? parseFloat(score) : 0;
+      valEl.textContent = `${num.toFixed(1)}%`;
+      barEl.style.width = `${Math.min(100, Math.max(0, num))}%`;
+
+      if (num >= threshold) {
+        barEl.className = 'score-bar-fill pass';
+        valEl.style.color = '#34d399';
+      } else {
+        barEl.className = 'score-bar-fill fail';
+        valEl.style.color = '#fb7185';
+      }
+    }
+
+    // ── 2FA OTP Digit Box Inputs ──
+    function setupOtpDigitInputs() {
+      const digits = [
+        document.getElementById('otpDigit1'),
+        document.getElementById('otpDigit2'),
+        document.getElementById('otpDigit3'),
+        document.getElementById('otpDigit4'),
+        document.getElementById('otpDigit5'),
+        document.getElementById('otpDigit6')
+      ];
+      digits[0].focus();
+
+      digits.forEach((input, idx) => {
+        input.addEventListener('input', (e) => {
+          if (e.target.value.length === 1 && idx < 5) {
+            digits[idx + 1].focus();
+          }
+        });
+        input.addEventListener('keydown', (e) => {
+          if (e.key === 'Backspace' && !e.target.value && idx > 0) {
+            digits[idx - 1].focus();
+          }
+        });
+      });
+    }
+
+    // ── Verify 2FA OTP ──
+    document.getElementById('confirmOtpBtn').addEventListener('click', async () => {
+      const d1 = document.getElementById('otpDigit1').value;
+      const d2 = document.getElementById('otpDigit2').value;
+      const d3 = document.getElementById('otpDigit3').value;
+      const d4 = document.getElementById('otpDigit4').value;
+      const d5 = document.getElementById('otpDigit5').value;
+      const d6 = document.getElementById('otpDigit6').value;
+      const fullOtp = `${d1}${d2}${d3}${d4}${d5}${d6}`.trim();
+      const errText = document.getElementById('otpErrorText');
+      const btn = document.getElementById('confirmOtpBtn');
+
+      if (fullOtp.length !== 6) {
+        errText.textContent = 'Please enter all 6 digits of the verification code.';
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = 'Validating 2FA Code...';
+
+      try {
+        const res = await fetch('/api/verify-auth-otp', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ aadhaar: activeAadhaar, otp: fullOtp })
+        });
+        const json = await res.json();
+        if (json.status === 'success') {
+          goToStep(4);
+          window.location.href = json.redirect || '/vote';
+        } else {
+          errText.textContent = json.message || 'Invalid or expired OTP code.';
+          btn.disabled = false;
+          btn.textContent = '✓ Verify 2FA & Access Ballot';
+        }
+      } catch (e) {
+        errText.textContent = 'Network error verifying 2FA code.';
+        btn.disabled = false;
+        btn.textContent = '✓ Verify 2FA & Access Ballot';
+      }
+    });
+
+    // ── Resend 2FA OTP ──
+    document.getElementById('resendOtpBtn').addEventListener('click', async () => {
+      const errText = document.getElementById('otpErrorText');
+      errText.textContent = 'Resending fresh 2FA code...';
+      try {
+        const res = await fetch('/api/resend-auth-otp', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ aadhaar: activeAadhaar })
+        });
+        const json = await res.json();
+        errText.className = json.status === 'success' ? 'bio-feedback-text success' : 'bio-feedback-text error';
+        errText.textContent = json.message;
+      } catch (e) {
+        errText.className = 'bio-feedback-text error';
+        errText.textContent = 'Error contacting server to resend code.';
+      }
+    });
+  </script>
+</body>
+</html>

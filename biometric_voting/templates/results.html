@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Election Results Dashboard — SecureVote</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}"/>
+</head>
+<body>
+  <div class="bg-grid"></div>
+  <div class="ambient-glow glow-top"></div>
+
+  <!-- Navbar -->
+  <nav class="navbar">
+    <a href="/" class="nav-brand">
+      <div class="nav-logo-icon">🗳️</div>
+      <div class="nav-logo-text">Secure<span>Vote</span></div>
+    </a>
+    <div class="nav-links">
+      <a href="/" class="nav-link">Home</a>
+      <a href="/register" class="nav-link">Register</a>
+      <a href="/authenticate" class="nav-link">Vote</a>
+    </div>
+  </nav>
+
+  <main class="main-wrapper">
+    <div class="glass-panel" style="max-width: 860px; margin: 0 auto;">
+      <div class="panel-header">
+        <span class="panel-badge violet">Certified Live Tally</span>
+        <h1 class="panel-title">Official Election Results</h1>
+        <p class="panel-desc">Real-time tally verified through Tri-Modal Biometric Authentication.</p>
+      </div>
+
+      <!-- Quick Metrics Grid -->
+      <div class="score-grid" style="margin-bottom: 2rem;">
+        <div class="score-item">
+          <div class="score-item-label">Registered Voters</div>
+          <div class="score-item-value" style="color: var(--cyan);">{{ total_voters }}</div>
+        </div>
+        <div class="score-item">
+          <div class="score-item-label">Verified Votes Cast</div>
+          <div class="score-item-value" style="color: #34d399;">{{ total_voted }}</div>
+        </div>
+        <div class="score-item">
+          <div class="score-item-label">Total Voter Turnout</div>
+          <div class="score-item-value" style="color: #c084fc;">{{ turnout }}%</div>
+        </div>
+      </div>
+
+      <!-- Candidate Results Bars -->
+      <div class="results-list">
+        {% if vote_counts %}
+          {% for row in vote_counts %}
+          {% set pct = ((row.total / total_voted * 100)|round(1)) if total_voted else 0 %}
+          <div class="result-row">
+            <div class="result-meta">
+              <span style="color: var(--text-main); font-weight: 700;">{{ row.candidate }}</span>
+              <span style="color: var(--cyan); font-family: var(--font-mono); font-size: 1.1rem; font-weight: 700;">
+                {{ row.total }} votes ({{ pct }}%)
+              </span>
+            </div>
+            <div class="result-fill-track">
+              <div class="result-fill-bar" style="width: {{ pct }}%;"></div>
+            </div>
+          </div>
+          {% endfor %}
+        {% else %}
+          <div style="text-align: center; padding: 3rem 1rem; color: var(--text-dim);">
+            <div style="font-size: 3rem; margin-bottom: 0.5rem; opacity: 0.4;">📊</div>
+            <p>No votes have been cast yet. Authenticate to cast the first official ballot!</p>
+          </div>
+        {% endif %}
+      </div>
+
+      <div style="display: flex; justify-content: center; gap: 1rem; margin-top: 2.5rem;">
+        <a href="/" class="btn btn--outline">← Back to Home</a>
+        <a href="/authenticate" class="btn btn--primary">Cast Your Vote →</a>
+      </div>
+    </div>
+  </main>
+</body>
+</html>

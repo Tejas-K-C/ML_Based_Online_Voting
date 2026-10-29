@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>SecureVote — Tri-Modal Biometric Online Voting System</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}"/>
+</head>
+<body>
+  <div class="bg-grid"></div>
+  <div class="ambient-glow glow-top"></div>
+  <div class="ambient-glow glow-bottom"></div>
+
+  <!-- Navbar -->
+  <nav class="navbar">
+    <a href="/" class="nav-brand">
+      <div class="nav-logo-icon">🗳️</div>
+      <div class="nav-logo-text">Secure<span>Vote</span></div>
+    </a>
+    <div class="nav-links">
+      <a href="/register" class="nav-link">Register</a>
+      <a href="/authenticate" class="nav-link">Cast Vote</a>
+      <a href="/results" class="nav-link">Results</a>
+      <div class="nav-status-pill">
+        <span class="status-dot"></span>
+        Tri-Modal AI Active
+      </div>
+    </div>
+  </nav>
+
+  <!-- Hero Section -->
+  <main class="main-wrapper">
+    <section class="hero">
+      <div class="hero-pill">
+        <span>🛡️</span> Multi-Biometric Cryptographic Defense Pipeline
+      </div>
+      <h1 class="hero-title">
+        Next-Generation<br/>
+        <span class="gradient-text">Tri-Modal Biometric Voting</span>
+      </h1>
+      <p class="hero-sub">
+        Guaranteed single-person voting with zero impersonation and strict duplicate prevention using 
+        <strong>Facial Recognition</strong>, <strong>Mantra MFS110 Optical Fingerprints</strong>, and 
+        <strong>Speaker Voice Identification</strong> fused via Machine Learning.
+      </p>
+
+      <!-- Main Action Cards -->
+      <div class="hero-cards">
+        <a href="/register" class="hero-feature-card">
+          <div class="feature-icon-wrap" style="color: var(--cyan);">👤</div>
+          <h3>Register Voter</h3>
+          <p>Enrol your face profile, optical fingerprint on Mantra MFS110, and unique vocal tract voiceprint into the secure database.</p>
+          <span style="color: var(--cyan); font-size: 0.85rem; font-weight: 600; margin-top: 1rem; display: inline-flex; align-items: center; gap: 0.3rem;">
+            Enrol Identity →
+          </span>
+        </a>
+
+        <a href="/authenticate" class="hero-feature-card" style="border-color: rgba(0, 240, 255, 0.35);">
+          <div class="feature-icon-wrap" style="color: var(--emerald);">🔐</div>
+          <h3>Cast Your Vote</h3>
+          <p>Authenticate with 3 biometric modalities, pass the machine learning fusion gate, verify email 2FA OTP, and access your private ballot.</p>
+          <span style="color: var(--emerald); font-size: 0.85rem; font-weight: 600; margin-top: 1rem; display: inline-flex; align-items: center; gap: 0.3rem;">
+            Authenticate & Vote →
+          </span>
+        </a>
+
+        <a href="/results" class="hero-feature-card">
+          <div class="feature-icon-wrap" style="color: var(--violet);">📊</div>
+          <h3>Live Results</h3>
+          <p>Inspect real-time vote totals, voter turnout statistics, and election breakdown with tamper-evident cryptographic security.</p>
+          <span style="color: var(--violet); font-size: 0.85rem; font-weight: 600; margin-top: 1rem; display: inline-flex; align-items: center; gap: 0.3rem;">
+            View Dashboard →
+          </span>
+        </a>
+      </div>
+
+      <!-- Biometric Defense Badges -->
+      <div class="score-breakdown-card" style="max-width: 880px; margin: 2rem auto; text-align: left;">
+        <div class="score-header">
+          <span style="font-family: var(--font-display); font-size: 1.1rem; font-weight: 700; color: var(--text-main);">
+            Tri-Modal Biometric Security Parameters
+          </span>
+          <span class="panel-badge cyan">Anti-Duplicate Guaranteed</span>
+        </div>
+        <div class="score-grid">
+          <div class="score-item">
+            <div class="score-item-label">
+              <span>Modality 1: Face</span>
+              <span style="color: var(--cyan);">Gate >= 60%</span>
+            </div>
+            <div class="score-item-value">ArcFace / SFace <span class="score-item-thresh">512-D</span></div>
+            <p style="font-size: 0.78rem; color: var(--text-sub); margin-top: 0.4rem;">
+              Webcam face tracking, liveness verification, and duplicate face voting prevention.
+            </p>
+          </div>
+
+          <div class="score-item">
+            <div class="score-item-label">
+              <span>Modality 2: Fingerprint</span>
+              <span style="color: var(--cyan);">Gate >= 50%</span>
+            </div>
+            <div class="score-item-value">Mantra MFS110 <span class="score-item-thresh">L1 Optical</span></div>
+            <p style="font-size: 0.78rem; color: var(--text-sub); margin-top: 0.4rem;">
+              Optical sensor capture, SIFT minutiae extraction, and 1:N duplicate fingerprint block.
+            </p>
+          </div>
+
+          <div class="score-item">
+            <div class="score-item-label">
+              <span>Modality 3: Voice</span>
+              <span style="color: var(--cyan);">Gate >= 50%</span>
+            </div>
+            <div class="score-item-value">Speaker Voiceprint <span class="score-item-thresh">44-D Timbre</span></div>
+            <p style="font-size: 0.78rem; color: var(--text-sub); margin-top: 0.4rem;">
+              MFCC vocal tract timbre, pitch F0 analysis, silence rejection, and vocal duplicate block.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
