@@ -93,6 +93,8 @@
       this.badge = byId(options.badgeId || 'voiceBadge');
       this.prompt = byId(options.promptId || 'voicePromptText');
       this.card = byId(options.cardId || 'voiceCard');
+      this.inputDevice = byId(options.inputDeviceId || 'voiceInputDevice');
+      this.refreshInputButton = byId(options.refreshInputButtonId || 'refreshVoiceInputsBtn');
       this.seconds = options.seconds || 3;
       this.badgeRecording = options.badgeRecording || 'Recording';
       this.recordingPrompt = options.recordingPrompt || '🔴 SPEAK NOW';
@@ -103,28 +105,138 @@
       this.onComplete = options.onComplete || null;
       this.recording = false;
       this.blob = null;
+      this.captureDiagnostics = null;
+      this.refreshInputDevices();
+      if (this.refreshInputButton) {
+        this.refreshInputButton.addEventListener('click', () => this.refreshInputDevices());
+      }
+      if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) {
+        navigator.mediaDevices.addEventListener('devicechange', () => this.refreshInputDevices());
+      }
+    }
+
+    async refreshInputDevices() {
+      if (!this.inputDevice || !navigator.mediaDevices
+        || !navigator.mediaDevices.enumerateDevices) return;
+      try {
+        const selectedId = this.inputDevice.value;
+        const devices = (await navigator.mediaDevices.enumerateDevices())
+          .filter((device) => device.kind === 'audioinput');
+        this.inputDevice.replaceChildren(new Option('System default microphone', ''));
+        devices.forEach((device, index) => {
+          if (!device.deviceId || device.deviceId === 'default') return;
+          const label = device.label || `Microphone ${index + 1}`;
+          this.inputDevice.add(new Option(label, device.deviceId));
+        });
+        if (selectedId && Array.from(this.inputDevice.options).some(
+          (option) => option.value === selectedId
+        )) {
+          this.inputDevice.value = selectedId;
+        }
+        if (devices.some((device) => !device.label)) {
+          setStatus(
+            this.status,
+            'Microphone names are hidden until browser access is granted. Select the input after allowing access, then refresh.',
+            'warn'
+          );
+        }
+      } catch (error) {
+        setStatus(
+          this.status,
+          `Could not list microphone inputs: ${error.message || 'unknown error'}`,
+          'error'
+        );
+      }
     }
 
     async record() {
       if (this.recording) return;
 
+      this.recording = true;
+      this.blob = null;
+      this.captureDiagnostics = null;
+      let stream = null;
+      let audioContext = null;
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({
-          audio: { echoCancellation: true, noiseSuppression: true }
-        });
+        if (navigator.permissions && navigator.permissions.query) {
+          let microphonePermission = null;
+          try {
+            microphonePermission = await navigator.permissions.query({
+              name: 'microphone'
+            });
+          } catch (error) {
+            if (!error || error.name !== 'TypeError') throw error;
+          }
+          if (microphonePermission && microphonePermission.state === 'denied') {
+            const error = new Error('Microphone access is blocked for this site.');
+            error.name = 'NotAllowedError';
+            throw error;
+          }
+        }
+
         const AudioContext = global.AudioContext || global.webkitAudioContext;
-        const audioContext = new AudioContext();
+        if (!AudioContext) {
+          throw new Error('This browser does not support audio recording.');
+        }
+
+        audioContext = new AudioContext();
+        if (audioContext.state === 'suspended') {
+          await audioContext.resume();
+        }
+
+        const selectedDeviceId = this.inputDevice ? this.inputDevice.value : '';
+        const audioConstraints = {
+          echoCancellation: false,
+          noiseSuppression: false,
+          autoGainControl: false
+        };
+        if (selectedDeviceId) {
+          audioConstraints.deviceId = { exact: selectedDeviceId };
+        }
+        stream = await navigator.mediaDevices.getUserMedia({ audio: audioConstraints });
         const source = audioContext.createMediaStreamSource(stream);
         const processor = audioContext.createScriptProcessor(2048, 1, 1);
         const chunks = [];
 
+        const selectedTrack = stream.getAudioTracks()[0];
+        const selectedInputName = selectedTrack
+          ? selectedTrack.label || 'selected microphone'
+          : 'unknown microphone';
+        let liveRms = 0;
+        let livePeak = 0;
+        let lastMeterUpdate = 0;
         processor.onaudioprocess = (event) => {
-          chunks.push(new Float32Array(event.inputBuffer.getChannelData(0)));
+          const input = event.inputBuffer.getChannelData(0);
+          chunks.push(new Float32Array(input));
+          let sumSquares = 0;
+          let peak = 0;
+          for (let index = 0; index < input.length; index += 1) {
+            const sample = input[index];
+            sumSquares += sample * sample;
+            peak = Math.max(peak, Math.abs(sample));
+          }
+          liveRms = input.length ? Math.sqrt(sumSquares / input.length) : 0;
+          livePeak = peak;
+          const now = Date.now();
+          if (now - lastMeterUpdate >= 250) {
+            lastMeterUpdate = now;
+            setStatus(
+              this.status,
+              `Listening to ${selectedInputName}: live RMS ${liveRms.toFixed(5)}, peak ${livePeak.toFixed(5)}`,
+              livePeak > 0.001 ? 'success' : 'warn'
+            );
+          }
         };
         source.connect(processor);
         processor.connect(audioContext.destination);
+        const trackSettings = selectedTrack && selectedTrack.getSettings
+          ? selectedTrack.getSettings()
+          : {};
+        const trackDetails = `Input ${selectedInputName}; track muted: `
+          + `${selectedTrack ? selectedTrack.muted : 'unknown'}; enabled: `
+          + `${selectedTrack ? selectedTrack.enabled : 'unknown'}; device rate: `
+          + `${trackSettings.sampleRate || 'unknown'} Hz`;
 
-        this.recording = true;
         this.button.classList.add('recording');
         this.button.classList.remove('recorded');
         setBadge(this.badge, this.badgeRecording, 'ready');
@@ -145,19 +257,82 @@
           const sampleRate = audioContext.sampleRate;
           audioContext.close().catch(() => {});
 
-          this.blob = encodeWAV(flattenArray(chunks), sampleRate);
+          const samples = flattenArray(chunks);
+          const sumSquares = samples.reduce((sum, sample) => sum + sample * sample, 0);
+          const rms = samples.length ? Math.sqrt(sumSquares / samples.length) : 0;
+          const peak = samples.length
+            ? samples.reduce((maximum, sample) => Math.max(maximum, Math.abs(sample)), 0)
+            : 0;
+          this.captureDiagnostics = {
+            samples: samples.length,
+            sampleRate,
+            durationSeconds: samples.length / sampleRate,
+            rms,
+            peak,
+            inputDevice: selectedInputName
+          };
+          if (samples.length < sampleRate * 0.6) {
+            this.recording = false;
+            this.button.classList.remove('recording');
+            this.button.classList.remove('recorded');
+            if (this.card) this.card.classList.remove('verified');
+            setBadge(this.badge, 'No audio captured', 'fail');
+            setStatus(
+              this.status,
+              'No microphone audio was captured. Allow microphone access and try again.',
+              'error'
+            );
+            return;
+          }
+
+          if (rms < 0.001) {
+            this.recording = false;
+            this.button.classList.remove('recording');
+            this.button.classList.remove('recorded');
+            if (this.card) this.card.classList.remove('verified');
+            setBadge(this.badge, 'No microphone signal', 'fail');
+            setStatus(
+              this.status,
+              `No signal from ${selectedInputName} (RMS ${rms.toFixed(6)}, peak ${peak.toFixed(6)}). ${trackDetails}. Check that this microphone is enabled and unmuted in Windows Sound settings.`,
+              'error'
+            );
+            return;
+          }
+
+          this.blob = encodeWAV(samples, sampleRate);
           this.recording = false;
           this.button.classList.remove('recording');
           this.button.classList.add('recorded');
           if (this.card) this.card.classList.add('verified');
           setBadge(this.badge, '✓ Recorded', 'pass');
-          setStatus(this.status, this.successMessage, 'success');
+          const detail = `Input: ${selectedInputName}. `
+            + `Captured ${this.captureDiagnostics.durationSeconds.toFixed(2)}s `
+            + `at ${sampleRate} Hz; RMS ${rms.toFixed(6)}, peak ${peak.toFixed(6)}.`
+            + ` ${trackDetails}.`;
+          setStatus(this.status, `${this.successMessage} ${detail}`, 'success');
           if (this.prompt) this.prompt.textContent = this.successPrompt;
-          if (this.onComplete) this.onComplete(this.blob);
+          if (this.onComplete) this.onComplete(this.blob, this.captureDiagnostics);
         }, 1000);
       } catch (error) {
         this.recording = false;
-        setStatus(this.status, this.errorMessage, 'error');
+        this.button.classList.remove('recording');
+        if (stream) stream.getTracks().forEach((track) => track.stop());
+        if (audioContext && audioContext.state !== 'closed') {
+          audioContext.close().catch(() => {});
+        }
+        let message = error && error.message ? error.message : this.errorMessage;
+        if (error && ['NotAllowedError', 'SecurityError'].includes(error.name)) {
+          message = 'Microphone access is blocked for this site. Allow microphone access in the browser site settings, reload the page, and try again.';
+        } else if (error && error.name === 'NotFoundError') {
+          message = 'No microphone was found. Connect or enable a microphone, then try again.';
+        } else if (error && error.name === 'NotReadableError') {
+          message = 'The microphone could not be opened. Check that it is enabled and not in use by another application, then try again.';
+        }
+        setStatus(
+          this.status,
+          message,
+          'error'
+        );
       }
     }
   }
@@ -203,13 +378,22 @@
         const result = await this.scanner.capture(this.fingerId, aadhaar);
         if (result && result.success) {
           this.captured = true;
-          if (this.card) this.card.classList.add('verified');
-          if (this.window) this.window.className = 'mantra-sensor-window success';
           if (this.placeholder) this.placeholder.style.display = 'none';
           if (this.preview) {
             this.preview.style.display = 'block';
             this.preview.src = result.imageData;
           }
+
+          if (result.isDuplicate) {
+            if (this.card) this.card.classList.remove('verified');
+            if (this.window) this.window.className = 'mantra-sensor-window error';
+            setBadge(this.badge, '⚠️ Duplicate', 'fail');
+            setStatus(this.status, result.message || 'Biometric duplicate detected! This fingerprint is already registered.', 'error');
+            return result;
+          }
+
+          if (this.card) this.card.classList.add('verified');
+          if (this.window) this.window.className = 'mantra-sensor-window success';
           setBadge(this.badge, this.successBadge, 'pass');
           setStatus(this.status, result.message || this.successMessage, 'success');
         } else {
@@ -224,6 +408,19 @@
       } finally {
         this.button.disabled = false;
         this.button.textContent = this.idleButtonText;
+      }
+    }
+
+    setFingerId(id) {
+      this.fingerId = id;
+      if (this.scanner) {
+        this.scanner.fingerId = id;
+      }
+    }
+
+    setSubjectId(id) {
+      if (this.scanner && this.scanner.setSubjectId) {
+        this.scanner.setSubjectId(id);
       }
     }
   }

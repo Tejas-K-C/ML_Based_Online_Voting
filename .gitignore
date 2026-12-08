@@ -6,6 +6,7 @@ env/
 
 # Nested duplicate directory
 biometric_voting_fixed (1)/
+biometric_voting/models/ecapa_tdnn/
 
 # Python bytecode & cache
 __pycache__/
@@ -24,6 +25,7 @@ tejas/node_modules/
 # Temporary files & logs
 scratch/
 *.log
+*.db
 
 # IDE & OS files
 .vscode/

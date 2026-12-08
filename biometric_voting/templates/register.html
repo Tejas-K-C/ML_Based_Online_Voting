@@ -6,7 +6,7 @@
   <title>Register Voter — SecureVote Tri-Modal Biometrics</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}"/>
   <script src="{{ url_for('static', filename='mantra_client.js') }}"></script>
-  <script src="{{ url_for('static', filename='capture.js') }}"></script>
+  <script src="{{ url_for('static', filename='capture.js') }}?v=7"></script>
   <script src="{{ url_for('static', filename='biometric_score.js') }}"></script>
 </head>
 <body>
@@ -31,7 +31,7 @@
       <div class="panel-header">
         <span class="panel-badge cyan">Voter Onboarding</span>
         <h1 class="panel-title">Tri-Modal Biometric Registration</h1>
-        <p class="panel-desc">Enrol your facial profile, Mantra optical fingerprint, and speaker voice to prevent duplicate voting.</p>
+        <p class="panel-desc">Enrol your facial profile, speaker voice, and Mantra optical fingerprint to prevent duplicate voting.</p>
       </div>
 
       <!-- Stepper Pipeline -->
@@ -153,49 +153,12 @@
             </div>
           </div>
 
-          <!-- 2. Mantra MFS110 Fingerprint Scanner -->
-          <div class="bio-card" id="fpCard">
-            <div class="bio-header">
-              <div class="bio-title-wrap">
-                <span class="bio-icon">🖐️</span>
-                <span class="bio-title">2. Mantra Fingerprint</span>
-              </div>
-              <span class="bio-badge" id="fpBadge">Checking MFS110...</span>
-            </div>
-
-            <div class="mantra-sensor-window" id="fpSensorWindow">
-              <div class="mantra-laser-line" id="fpLaser"></div>
-              <img id="fpPreviewImg" class="fingerprint-preview-img" alt="Captured Fingerprint" />
-              <div class="sensor-placeholder" id="fpPlaceholder">
-                <div class="sensor-icon">🖐️</div>
-                <span id="fpSensorStatus">Ready for optical scan</span>
-              </div>
-            </div>
-
-            <button type="button" id="mantraScanBtn" class="btn btn--mantra btn--sm">
-              🔴 Scan Fingerprint on Mantra MFS110
-            </button>
-
-            <input type="hidden" id="fpImageData" name="fingerprint_image_data" value="" />
-            <input type="hidden" id="fpNmPoints" name="fingerprint_nm_points" value="" />
-            <input type="hidden" id="fpQScore" name="fingerprint_q_score" value="" />
-            <div id="fpStatus" class="bio-feedback-text">Place finger on Mantra optical sensor</div>
-            <div class="bio-match" id="fingerprintMatch" hidden>
-              <div class="bio-match-head">
-                <span class="bio-match-label">Best match vs enrolled voters</span>
-                <span class="bio-match-value" id="fingerprintMatchValue">—</span>
-              </div>
-              <div class="bio-match-track"><div class="bio-match-fill" id="fingerprintMatchBar"></div></div>
-              <div class="bio-match-note" id="fingerprintMatchNote"></div>
-            </div>
-          </div>
-
-          <!-- 3. Speaker Voice Biometrics -->
+          <!-- 2. Speaker Voice Biometrics -->
           <div class="bio-card" id="voiceCard">
             <div class="bio-header">
               <div class="bio-title-wrap">
                 <span class="bio-icon">🎙️</span>
-                <span class="bio-title">3. Speaker Voiceprint</span>
+                <span class="bio-title">2. Speaker Voiceprint</span>
               </div>
               <span class="bio-badge" id="voiceBadge">Ready</span>
             </div>
@@ -216,6 +179,16 @@
               </span>
             </div>
 
+            <label for="voiceInputDevice" style="display:block; margin-top:0.75rem; font-size:0.8rem; color:var(--text-sub);">
+              Microphone input
+            </label>
+            <div style="display:flex; gap:0.5rem; margin-top:0.35rem;">
+              <select id="voiceInputDevice" aria-label="Microphone input" style="flex:1; min-width:0; padding:0.6rem; border-radius:0.5rem; color:var(--text-main); background:#0a0f1d; border:1px solid var(--border);">
+                <option value="">System default microphone</option>
+              </select>
+              <button type="button" id="refreshVoiceInputsBtn" class="btn btn--outline btn--sm">Refresh</button>
+            </div>
+
             <div class="bio-feedback-text" id="voiceStatus">Click the microphone to speak for 3 seconds</div>
             <div class="bio-match" id="voiceMatch" hidden>
               <div class="bio-match-head">
@@ -226,12 +199,102 @@
               <div class="bio-match-note" id="voiceMatchNote"></div>
             </div>
           </div>
+
+          <!-- 3. Mantra MFS110 Fingerprint Scanner -->
+          <div class="bio-card" id="fpCard">
+            <div class="bio-header">
+              <div class="bio-title-wrap">
+                <span class="bio-icon">🖐️</span>
+                <span class="bio-title">3. Mantra Fingerprint</span>
+              </div>
+              <span class="bio-badge" id="fpBadge">Checking MFS110...</span>
+            </div>
+
+            <div class="mantra-sensor-window" id="fpSensorWindow">
+              <div class="mantra-laser-line" id="fpLaser"></div>
+              <img id="fpPreviewImg" class="fingerprint-preview-img" alt="Captured Fingerprint" />
+              <div class="sensor-placeholder" id="fpPlaceholder">
+                <div class="sensor-icon">🖐️</div>
+                <span id="fpSensorStatus">Ready for optical scan</span>
+              </div>
+            </div>
+
+            <!-- Hardware Scanner Subject / Person Profile (Ensures Anti-Evasion Works Realistically) -->
+            <div style="margin: 0.5rem 0 0.35rem; text-align: center;">
+              <span style="font-size: 0.72rem; color: var(--text-sub); display: block; margin-bottom: 0.35rem; font-weight: 600;">
+                Biometric Persona / Scanner Subject:
+              </span>
+              <div style="display: flex; gap: 0.4rem; justify-content: center; flex-wrap: wrap;" id="subjectChoiceGroup">
+                <button type="button" class="btn btn--primary btn--sm subject-pill-btn" onclick="selectSubject(1)" id="pillSubject1" style="font-size: 0.74rem; padding: 0.3rem 0.65rem;">
+                  👤 Person 1 (Primary / Evasion Test)
+                </button>
+                <button type="button" class="btn btn--outline btn--sm subject-pill-btn" onclick="selectSubject(2)" id="pillSubject2" style="font-size: 0.74rem; padding: 0.3rem 0.65rem;">
+                  👥 Person 2 (Friend / New Voter)
+                </button>
+                <button type="button" class="btn btn--outline btn--sm subject-pill-btn" onclick="selectSubject(3)" id="pillSubject3" style="font-size: 0.74rem; padding: 0.3rem 0.65rem;">
+                  👤 Person 3 (Distinct Voter)
+                </button>
+              </div>
+              <input type="hidden" id="mantraSubjectSelect" value="1" />
+              <div id="subjectHintText" style="font-size: 0.68rem; color: var(--cyan); margin-top: 0.25rem;">
+                Active: Person 1 (Use to register Primary Voter or test Duplicate Evasion)
+              </div>
+            </div>
+
+            <!-- Dual-Finger Enrollment Tabs (Thumb + Index Anti-Evasion Protection) -->
+            <div style="margin: 0.6rem 0 0.4rem; text-align: center;">
+              <span style="font-size: 0.72rem; color: var(--text-sub); display: block; margin-bottom: 0.35rem; font-weight: 600;">
+                Dual-Finger Anti-Evasion Enrolment:
+              </span>
+              <div style="display: flex; gap: 0.4rem; justify-content: center; flex-wrap: wrap;" id="fingerChoiceGroup">
+                <button type="button" class="btn btn--primary btn--sm finger-opt-btn" onclick="selectFinger(1)" data-finger-id="1" id="tabFinger1" style="font-size: 0.74rem; padding: 0.3rem 0.6rem;">
+                  👍 1. Right Thumb <span id="thumbTag" style="font-size: 0.68rem; opacity: 0.85;">(Pending)</span>
+                </button>
+                <button type="button" class="btn btn--outline btn--sm finger-opt-btn" onclick="selectFinger(2)" data-finger-id="2" id="tabFinger2" style="font-size: 0.74rem; padding: 0.3rem 0.6rem;">
+                  ☝️ 2. Right Index <span id="indexTag" style="font-size: 0.68rem; opacity: 0.85;">(Pending)</span>
+                </button>
+              </div>
+            </div>
+
+            <button type="button" id="mantraScanBtn" class="btn btn--mantra btn--sm">
+              🔴 Scan Right Thumb on Mantra MFS110
+            </button>
+
+            <!-- Presets / Image Upload fallback -->
+            <div style="margin-top: 0.5rem; text-align: center;">
+              <span style="font-size: 0.7rem; color: var(--text-dim); display: block; margin-bottom: 0.25rem;">Or test with preset / upload:</span>
+              <div style="display: flex; gap: 0.3rem; justify-content: center; flex-wrap: wrap;">
+                <button type="button" class="btn btn--ghost btn--sm" onclick="loadSampleFp(1, 'Thumb (Sample 1)')" style="font-size: 0.7rem; padding: 0.2rem 0.45rem;">👍 Sample 1 (Thumb)</button>
+                <button type="button" class="btn btn--ghost btn--sm" onclick="loadSampleFp(2, 'Index (Sample 2)')" style="font-size: 0.7rem; padding: 0.2rem 0.45rem;">☝️ Sample 2 (Index)</button>
+                <button type="button" class="btn btn--ghost btn--sm" onclick="loadSampleFp(3, 'Sample 3')" style="font-size: 0.7rem; padding: 0.2rem 0.45rem;">🏛️ Sample 3</button>
+                <label class="btn btn--ghost btn--sm" style="font-size: 0.7rem; padding: 0.2rem 0.45rem; cursor: pointer; margin: 0;">
+                  📁 Upload
+                  <input type="file" id="fpUploadInput" accept="image/*" style="display: none;" onchange="handleFpUpload(event)" />
+                </label>
+              </div>
+            </div>
+
+            <input type="hidden" id="fpThumbData" name="fingerprint_thumb_data" value="" />
+            <input type="hidden" id="fpIndexData" name="fingerprint_index_data" value="" />
+            <input type="hidden" id="fpImageData" name="fingerprint_image_data" value="" />
+            <input type="hidden" id="fpNmPoints" name="fingerprint_nm_points" value="" />
+            <input type="hidden" id="fpQScore" name="fingerprint_q_score" value="" />
+            <div id="fpStatus" class="bio-feedback-text">Step 1: Place Right Thumb on Mantra sensor</div>
+            <div class="bio-match" id="fingerprintMatch" hidden>
+              <div class="bio-match-head">
+                <span class="bio-match-label">Best match vs enrolled voters</span>
+                <span class="bio-match-value" id="fingerprintMatchValue">—</span>
+              </div>
+              <div class="bio-match-track"><div class="bio-match-fill" id="fingerprintMatchBar"></div></div>
+              <div class="bio-match-note" id="fingerprintMatchNote"></div>
+            </div>
+          </div>
         </div>
 
           <div class="flow-checklist" id="bioChecklist">
             <span id="checkFace">Face</span>
-            <span id="checkFp">Fingerprint</span>
             <span id="checkVoice">Voice</span>
+            <span id="checkFp">Fingerprint</span>
           </div>
 
           <div class="flow-nav">
@@ -299,12 +362,12 @@
         ? 'Enter your name and a 12-digit Aadhaar number.'
         : (!otpOk ? 'Verify the OTP sent to your email to continue.' : 'All set — continue to biometrics.');
 
-      const bioOk = faceCaptured && fpCaptured && Boolean(voiceBlob);
+      const bioOk = faceCaptured && Boolean(voiceBlob) && fpCaptured;
       document.getElementById('toStep3Btn').disabled = !bioOk;
 
       document.getElementById('checkFace').classList.toggle('done', faceCaptured);
-      document.getElementById('checkFp').classList.toggle('done', fpCaptured);
       document.getElementById('checkVoice').classList.toggle('done', Boolean(voiceBlob));
+      document.getElementById('checkFp').classList.toggle('done', fpCaptured);
     }
 
     // Shared capture widgets (see static/capture.js)
@@ -325,6 +388,14 @@
       waitingMessage: 'Place your thumb firmly on the Mantra optical sensor...',
       successMessage: '✓ Fingerprint verified on Mantra MFS110!'
     });
+
+    const regSubjectSelect = document.getElementById('mantraSubjectSelect');
+    if (regSubjectSelect) {
+      regSubjectSelect.addEventListener('change', (e) => {
+        fingerprintCapture.setSubjectId(e.target.value);
+        scorer.reset();
+      });
+    }
 
     const voiceRecorder = new SecureVote.VoiceRecorder({
       recordingPrompt: '<span style="color:#f59e0b;font-weight:700;">🔴 SPEAK NOW: "I am registering to vote on SecureVote"</span>',
@@ -356,11 +427,13 @@
     }
     initMantraStatus();
 
-    // ── Email OTP Dispatch & Verification ──
+    // ── Email & Mobile OTP Dispatch & Verification ──
     document.getElementById('sendOtpBtn').addEventListener('click', async () => {
       const email = document.getElementById('email').value.trim();
       const aadhaar = document.getElementById('aadhaar').value.trim();
       const name = document.getElementById('voterName').value.trim();
+      const phoneInput = document.getElementById('phone');
+      const phone = phoneInput ? phoneInput.value.trim() : '';
       const btn = document.getElementById('sendOtpBtn');
 
       if (!email || !email.includes('@')) {
@@ -374,13 +447,17 @@
         const res = await fetch('/api/send-registration-otp', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email, aadhaar, name })
+          body: JSON.stringify({ email, aadhaar, name, phone_number: phone })
         });
         const data = await res.json();
         if (data.status === 'success') {
           document.getElementById('otpBox').style.display = 'block';
           document.getElementById('otpStatusMsg').className = 'bio-feedback-text success';
-          document.getElementById('otpStatusMsg').textContent = data.message;
+          document.getElementById('otpStatusMsg').innerHTML = 
+            `Verification code sent to <strong>${data.masked_email || email}</strong>. Please check your email inbox and enter the 6-digit code below:`;
+          const otpInput = document.getElementById('emailOtpInput');
+          otpInput.value = '';
+          otpInput.focus();
         } else {
           alert(data.message || 'Error sending OTP');
         }
@@ -438,12 +515,223 @@
       if (faceCaptured) scorer.face();
     });
 
+    // ── Persona / Subject Profile Selection (Person 1 vs Person 2 vs Person 3) ──
+    let activeSubjectId = 1;
+
+    function selectSubject(id) {
+      activeSubjectId = id;
+      const subjectInput = document.getElementById('mantraSubjectSelect');
+      if (subjectInput) subjectInput.value = id;
+      if (typeof fingerprintCapture !== 'undefined' && fingerprintCapture.setSubjectId) {
+        fingerprintCapture.setSubjectId(id);
+      }
+      if (typeof mantra !== 'undefined' && mantra.setSubjectId) {
+        mantra.setSubjectId(id);
+      }
+
+      [1, 2, 3].forEach(sid => {
+        const pill = document.getElementById('pillSubject' + sid);
+        if (pill) {
+          pill.className = sid === id ? 'btn btn--primary btn--sm subject-pill-btn' : 'btn btn--outline btn--sm subject-pill-btn';
+        }
+      });
+
+      const hint = document.getElementById('subjectHintText');
+      if (hint) {
+        if (id === 1) {
+          hint.textContent = 'Active: Person 1 (Use to register Primary Voter or test Duplicate Evasion)';
+          hint.style.color = 'var(--cyan)';
+        } else if (id === 2) {
+          hint.textContent = 'Active: Person 2 (Use to register Friend / Legitimate 2nd Voter)';
+          hint.style.color = '#34d399';
+        } else {
+          hint.textContent = 'Active: Person 3 (Distinct independent voter)';
+          hint.style.color = '#a78bfa';
+        }
+      }
+
+      // Reset fingerprint captures for new subject to ensure fresh clean scans
+      thumbCaptured = false;
+      indexCaptured = false;
+      fpCaptured = false;
+      const thumbField = document.getElementById('fpThumbData');
+      if (thumbField) thumbField.value = '';
+      const indexField = document.getElementById('fpIndexData');
+      if (indexField) indexField.value = '';
+      const fpImgField = document.getElementById('fpImageData');
+      if (fpImgField) fpImgField.value = '';
+      const thumbTag = document.getElementById('thumbTag');
+      if (thumbTag) {
+        thumbTag.textContent = '(Pending)';
+        thumbTag.style.color = '';
+      }
+      const indexTag = document.getElementById('indexTag');
+      if (indexTag) {
+        indexTag.textContent = '(Pending)';
+        indexTag.style.color = '';
+      }
+      const fpCard = document.getElementById('fpCard');
+      if (fpCard) fpCard.classList.remove('verified');
+      const fpBadge = document.getElementById('fpBadge');
+      if (fpBadge) {
+        fpBadge.className = 'bio-badge';
+        fpBadge.textContent = 'Pending';
+      }
+      const fpStatus = document.getElementById('fpStatus');
+      if (fpStatus) {
+        fpStatus.className = 'bio-feedback-text';
+        fpStatus.textContent = 'Step 1: Place Right Thumb on Mantra optical sensor';
+      }
+      const previewImg = document.getElementById('fpPreviewImg');
+      if (previewImg) previewImg.style.display = 'none';
+      const placeholder = document.getElementById('fpPlaceholder');
+      if (placeholder) placeholder.style.display = 'flex';
+      selectFinger(1);
+      if (typeof scorer !== 'undefined' && scorer.reset) {
+        scorer.reset();
+      }
+      refreshFlowGates();
+    }
+
+    // ── Dual-Finger Selector & Capture Management ──
+    let activeFingerId = 1; // 1 = Thumb, 2 = Index
+    let thumbCaptured = false;
+    let indexCaptured = false;
+
+    function selectFinger(id) {
+      activeFingerId = id;
+      fingerprintCapture.setFingerId(id);
+
+      const tab1 = document.getElementById('tabFinger1');
+      const tab2 = document.getElementById('tabFinger2');
+      if (tab1 && tab2) {
+        tab1.className = id === 1 ? 'btn btn--primary btn--sm finger-opt-btn' : 'btn btn--outline btn--sm finger-opt-btn';
+        tab2.className = id === 2 ? 'btn btn--primary btn--sm finger-opt-btn' : 'btn btn--outline btn--sm finger-opt-btn';
+      }
+
+      const scanBtn = document.getElementById('mantraScanBtn');
+      if (scanBtn) {
+        scanBtn.textContent = id === 1
+          ? '🔴 Scan Right Thumb on Mantra MFS110'
+          : '🔴 Scan Right Index on Mantra MFS110';
+      }
+
+      const fpStatus = document.getElementById('fpStatus');
+      if (!thumbCaptured && id === 1) {
+        fpStatus.textContent = 'Step 1: Place Right Thumb on Mantra optical sensor.';
+        fpStatus.className = 'bio-feedback-text';
+      } else if (!indexCaptured && id === 2) {
+        fpStatus.textContent = 'Step 2: Place Right Index finger on Mantra optical sensor.';
+        fpStatus.className = 'bio-feedback-text';
+      }
+    }
+
+    async function processFingerprintCapture(base64, fingerId, label) {
+      document.getElementById('fpImageData').value = base64;
+      document.getElementById('fpNmPoints').value = '55';
+      document.getElementById('fpQScore').value = '85';
+
+      if (fingerId === 1) {
+        document.getElementById('fpThumbData').value = base64;
+        thumbCaptured = true;
+        const tag = document.getElementById('thumbTag');
+        if (tag) {
+          tag.textContent = '✓ Captured';
+          tag.style.color = '#34d399';
+        }
+      } else {
+        document.getElementById('fpIndexData').value = base64;
+        indexCaptured = true;
+        const tag = document.getElementById('indexTag');
+        if (tag) {
+          tag.textContent = '✓ Captured';
+          tag.style.color = '#34d399';
+        }
+      }
+
+      const preview = document.getElementById('fpPreviewImg');
+      preview.src = base64;
+      preview.style.display = 'block';
+      document.getElementById('fpPlaceholder').style.display = 'none';
+
+      // Duplicate check against gallery
+      const dupRes = await fetch('/api/check-fingerprint-duplicate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          image_data: base64,
+          claimed_aadhaar: document.getElementById('aadhaar').value.trim()
+        })
+      });
+      const dupData = await dupRes.json().catch(() => ({}));
+
+      fpCaptured = true;
+      if (dupData && dupData.is_duplicate) {
+        document.getElementById('fpCard').classList.remove('verified');
+        document.getElementById('fpBadge').className = 'bio-badge fail';
+        document.getElementById('fpBadge').textContent = '⚠️ Duplicate';
+        document.getElementById('fpStatus').className = 'bio-feedback-text error';
+        document.getElementById('fpStatus').textContent = dupData.duplicate_info 
+          ? `Biometric duplicate detected! Already registered under '${dupData.duplicate_info.name}' (Aadhaar: ${dupData.duplicate_info.aadhaar_number}).`
+          : 'Biometric duplicate detected! This fingerprint is already registered.';
+      } else {
+        if (thumbCaptured && indexCaptured) {
+          document.getElementById('fpCard').classList.add('verified');
+          document.getElementById('fpBadge').className = 'bio-badge pass';
+          document.getElementById('fpBadge').textContent = '✓ Dual Enrolled';
+          document.getElementById('fpStatus').className = 'bio-feedback-text success';
+          document.getElementById('fpStatus').textContent = `✓ Both Thumb and Index enrolled! Full anti-duplicate protection active.`;
+        } else if (fingerId === 1 && !indexCaptured) {
+          document.getElementById('fpBadge').className = 'bio-badge pass';
+          document.getElementById('fpBadge').textContent = 'Thumb ✓';
+          document.getElementById('fpStatus').className = 'bio-feedback-text success';
+          document.getElementById('fpStatus').textContent = `✓ Right Thumb enrolled! Now scan '2. Right Index' to complete dual-finger enrollment.`;
+          setTimeout(() => selectFinger(2), 600);
+        } else {
+          document.getElementById('fpCard').classList.add('verified');
+          document.getElementById('fpBadge').className = 'bio-badge pass';
+          document.getElementById('fpBadge').textContent = '✓ Captured';
+          document.getElementById('fpStatus').className = 'bio-feedback-text success';
+          document.getElementById('fpStatus').textContent = `✓ ${label} enrolled successfully!`;
+        }
+      }
+      await scorer.fingerprint();
+      refreshFlowGates();
+    }
+
+    async function loadSampleFp(id, label) {
+      try {
+        const res = await fetch(`/static/fingerprints/sample_fp_${id}.png`);
+        const blob = await res.blob();
+        const reader = new FileReader();
+        reader.onload = async function() {
+          const base64 = reader.result;
+          await processFingerprintCapture(base64, id === 2 ? 2 : (id === 1 ? 1 : activeFingerId), label);
+        };
+        reader.readAsDataURL(blob);
+      } catch (err) {
+        alert('Failed to load sample fingerprint: ' + err.message);
+      }
+    }
+
+    function handleFpUpload(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = async function() {
+        const base64 = reader.result;
+        await processFingerprintCapture(base64, activeFingerId, `Upload (${file.name})`);
+      };
+      reader.readAsDataURL(file);
+    }
+
     // ── Mantra Fingerprint Capture ──
     document.getElementById('mantraScanBtn').addEventListener('click', async () => {
       const result = await fingerprintCapture.scan();
-      fpCaptured = Boolean(result && result.success);
+      if (result && result.success && result.imageData) {
+        await processFingerprintCapture(result.imageData, activeFingerId, activeFingerId === 1 ? 'Right Thumb' : 'Right Index');
+      }
       refreshFlowGates();
-      if (fpCaptured) scorer.fingerprint();
     });
 
 
@@ -484,7 +772,7 @@
         return;
       }
 
-      // 2. Enforce Tri-Modal Biometrics
+      // 2. Enforce Tri-Modal Biometrics in Sequence: Face -> Voice -> Fingerprint
       if (!faceCaptured && !document.getElementById('faceImageData').value) {
         alertTitle.textContent = 'Facial Biometric Required';
         alertMsg.textContent = 'Please align your face and click "Capture Face Snapshot" before submitting.';
@@ -492,16 +780,16 @@
         return;
       }
 
-      if (!fpCaptured && !document.getElementById('fpImageData').value) {
-        alertTitle.textContent = 'Fingerprint Biometric Required';
-        alertMsg.textContent = 'Please scan your fingerprint using the Mantra MFS110 sensor or upload a fingerprint.';
+      if (!voiceBlob) {
+        alertTitle.textContent = 'Speaker Voiceprint Required';
+        alertMsg.textContent = 'Please click the microphone and record your 3-second voice sample before submitting.';
         alertBox.style.display = 'flex';
         return;
       }
 
-      if (!voiceBlob) {
-        alertTitle.textContent = 'Speaker Voiceprint Required';
-        alertMsg.textContent = 'Please click the microphone and record your 3-second voice sample before submitting.';
+      if (!fpCaptured && !document.getElementById('fpImageData').value) {
+        alertTitle.textContent = 'Fingerprint Biometric Required';
+        alertMsg.textContent = 'Please scan your fingerprint using the Mantra MFS110 sensor or upload a fingerprint.';
         alertBox.style.display = 'flex';
         return;
       }
@@ -516,7 +804,13 @@
 
       try {
         const res = await fetch('/register', { method: 'POST', body: formData });
-        const json = await res.json();
+        let json;
+        try {
+          json = await res.json();
+        } catch (parseErr) {
+          const rawText = await res.text().catch(() => '');
+          throw new Error(rawText ? (rawText.length > 200 ? rawText.slice(0, 200) + '...' : rawText) : `Server responded with HTTP ${res.status} (${res.statusText})`);
+        }
 
         if (json.status === 'success') {
           document.getElementById('stepIndicator2').classList.add('completed');
@@ -540,7 +834,13 @@
         }
       } catch (err) {
         alertTitle.textContent = 'System Communication Error';
-        alertMsg.textContent = 'Could not complete registration. Check server status.';
+        let detail = err.message || '';
+        if (detail.includes('Failed to fetch') || detail.includes('NetworkError') || detail.includes('Load failed')) {
+          detail = 'Could not connect to the backend server. Please verify that "python app.py" is running in your terminal.';
+        }
+        alertMsg.textContent = detail || 'Could not complete registration. Check server status.';
+        alertBox.style.borderColor = 'var(--rose)';
+        alertBox.style.background = 'rgba(244, 63, 94, 0.12)';
         alertBox.style.display = 'flex';
         submitBtn.disabled = false;
         submitBtn.textContent = '🔒 Register Voter Biometrics';

@@ -6,7 +6,7 @@
   <title>Authenticate Voter — SecureVote Tri-Modal Biometrics</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}"/>
   <script src="{{ url_for('static', filename='mantra_client.js') }}"></script>
-  <script src="{{ url_for('static', filename='capture.js') }}"></script>
+  <script src="{{ url_for('static', filename='capture.js') }}?v=7"></script>
   <script src="{{ url_for('static', filename='biometric_score.js') }}"></script>
 </head>
 <body>
@@ -32,7 +32,7 @@
         <span class="panel-badge emerald">Strict Biometric Gate</span>
         <h1 class="panel-title">Voter Biometric Authentication</h1>
         <p class="panel-desc">
-          Only voters passing Facial Recognition, Mantra MFS110 Fingerprint, and Voice Verification above calibrated thresholds are authorized to vote.
+          Only voters passing Facial Recognition, Voice Verification, and Mantra MFS110 Fingerprint above calibrated thresholds are authorized to vote.
         </p>
       </div>
 
@@ -138,47 +138,12 @@
             </div>
           </div>
 
-          <!-- 2. Mantra MFS110 Fingerprint Verification (Threshold >= 50%) -->
-          <div class="bio-card" id="fpCard">
-            <div class="bio-header">
-              <div class="bio-title-wrap">
-                <span class="bio-icon">🖐️</span>
-                <span class="bio-title">2. Mantra Fingerprint</span>
-              </div>
-              <span class="bio-badge" id="fpBadge">Gate: >= 50%</span>
-            </div>
-
-            <div class="mantra-sensor-window" id="fpSensorWindow">
-              <div class="mantra-laser-line" id="fpLaser"></div>
-              <img id="fpPreviewImg" class="fingerprint-preview-img" alt="Captured Fingerprint" />
-              <div class="sensor-placeholder" id="fpPlaceholder">
-                <div class="sensor-icon">🖐️</div>
-                <span id="fpSensorStatus">Ready for optical scan</span>
-              </div>
-            </div>
-
-            <button type="button" id="mantraScanBtn" class="btn btn--mantra btn--sm">
-              🔴 Verify Fingerprint on Mantra MFS110
-            </button>
-
-            <input type="hidden" id="fpImageData" name="fingerprint_image_data" value="" />
-            <div id="fpStatus" class="bio-feedback-text">Place finger on Mantra optical sensor</div>
-            <div class="bio-match" id="fingerprintMatch" hidden>
-              <div class="bio-match-head">
-                <span class="bio-match-label">Match vs your enrolment</span>
-                <span class="bio-match-value" id="fingerprintMatchValue">—</span>
-              </div>
-              <div class="bio-match-track"><div class="bio-match-fill" id="fingerprintMatchBar"></div></div>
-              <div class="bio-match-note" id="fingerprintMatchNote"></div>
-            </div>
-          </div>
-
-          <!-- 3. Speaker Voice Identification (Threshold >= 50%) -->
+          <!-- 2. Speaker Voice Identification (Threshold >= 50%) -->
           <div class="bio-card" id="voiceCard">
             <div class="bio-header">
               <div class="bio-title-wrap">
                 <span class="bio-icon">🎙️</span>
-                <span class="bio-title">3. Speaker Voice</span>
+                <span class="bio-title">2. Speaker Voice</span>
               </div>
               <span class="bio-badge" id="voiceBadge">Gate: >= 50%</span>
             </div>
@@ -199,6 +164,16 @@
               </span>
             </div>
 
+            <label for="voiceInputDevice" style="display:block; margin-top:0.75rem; font-size:0.8rem; color:var(--text-sub);">
+              Microphone input
+            </label>
+            <div style="display:flex; gap:0.5rem; margin-top:0.35rem;">
+              <select id="voiceInputDevice" aria-label="Microphone input" style="flex:1; min-width:0; padding:0.6rem; border-radius:0.5rem; color:var(--text-main); background:#0a0f1d; border:1px solid var(--border);">
+                <option value="">System default microphone</option>
+              </select>
+              <button type="button" id="refreshVoiceInputsBtn" class="btn btn--outline btn--sm">Refresh</button>
+            </div>
+
             <div class="bio-feedback-text" id="voiceStatus">Click the microphone to speak for 3 seconds</div>
             <div class="bio-match" id="voiceMatch" hidden>
               <div class="bio-match-head">
@@ -207,6 +182,68 @@
               </div>
               <div class="bio-match-track"><div class="bio-match-fill" id="voiceMatchBar"></div></div>
               <div class="bio-match-note" id="voiceMatchNote"></div>
+            </div>
+          </div>
+
+          <!-- 3. Mantra MFS110 Fingerprint Verification (Threshold >= 50%) -->
+          <div class="bio-card" id="fpCard">
+            <div class="bio-header">
+              <div class="bio-title-wrap">
+                <span class="bio-icon">🖐️</span>
+                <span class="bio-title">3. Mantra Fingerprint</span>
+              </div>
+              <span class="bio-badge" id="fpBadge">Gate: >= 50%</span>
+            </div>
+
+            <div class="mantra-sensor-window" id="fpSensorWindow">
+              <div class="mantra-laser-line" id="fpLaser"></div>
+              <img id="fpPreviewImg" class="fingerprint-preview-img" alt="Captured Fingerprint" />
+              <div class="sensor-placeholder" id="fpPlaceholder">
+                <div class="sensor-icon">🖐️</div>
+                <span id="fpSensorStatus">Ready for optical scan</span>
+              </div>
+            </div>
+
+            <!-- Finger selector for Mantra physical scan / simulation -->
+            <div style="margin: 0.6rem 0 0.4rem; text-align: center;">
+              <span style="font-size: 0.72rem; color: var(--text-sub); display: block; margin-bottom: 0.25rem;">
+                Select Finger to Verify:
+              </span>
+              <div style="display: flex; gap: 0.3rem; justify-content: center; flex-wrap: wrap;" id="fingerChoiceGroup">
+                <button type="button" class="btn btn--primary btn--sm finger-opt-btn" onclick="selectFinger(1)" data-finger-id="1" style="font-size: 0.72rem; padding: 0.25rem 0.5rem;">👍 Thumb (F1)</button>
+                <button type="button" class="btn btn--outline btn--sm finger-opt-btn" onclick="selectFinger(2)" data-finger-id="2" style="font-size: 0.72rem; padding: 0.25rem 0.5rem;">☝️ Index (F2)</button>
+                <button type="button" class="btn btn--outline btn--sm finger-opt-btn" onclick="selectFinger(3)" data-finger-id="3" style="font-size: 0.72rem; padding: 0.25rem 0.5rem;">🖐️ Middle (F3)</button>
+                <button type="button" class="btn btn--outline btn--sm finger-opt-btn" onclick="selectFinger(4)" data-finger-id="4" style="font-size: 0.72rem; padding: 0.25rem 0.5rem;">💍 Ring (F4)</button>
+              </div>
+            </div>
+
+            <button type="button" id="mantraScanBtn" class="btn btn--mantra btn--sm">
+              🔴 Verify Fingerprint on Mantra MFS110
+            </button>
+
+            <!-- Presets / Image Upload fallback -->
+            <div style="margin-top: 0.5rem; text-align: center;">
+              <span style="font-size: 0.7rem; color: var(--text-dim); display: block; margin-bottom: 0.25rem;">Or verify with preset / upload:</span>
+              <div style="display: flex; gap: 0.3rem; justify-content: center; flex-wrap: wrap;">
+                <button type="button" class="btn btn--ghost btn--sm" onclick="loadSampleFp(1, 'Sample 1')" style="font-size: 0.7rem; padding: 0.2rem 0.45rem;">🌀 Sample 1</button>
+                <button type="button" class="btn btn--ghost btn--sm" onclick="loadSampleFp(2, 'Sample 2')" style="font-size: 0.7rem; padding: 0.2rem 0.45rem;">➰ Sample 2</button>
+                <button type="button" class="btn btn--ghost btn--sm" onclick="loadSampleFp(3, 'Sample 3')" style="font-size: 0.7rem; padding: 0.2rem 0.45rem;">🏛️ Sample 3</button>
+                <label class="btn btn--ghost btn--sm" style="font-size: 0.7rem; padding: 0.2rem 0.45rem; cursor: pointer; margin: 0;">
+                  📁 Upload
+                  <input type="file" id="fpUploadInput" accept="image/*" style="display: none;" onchange="handleFpUpload(event)" />
+                </label>
+              </div>
+            </div>
+
+            <input type="hidden" id="fpImageData" name="fingerprint_image_data" value="" />
+            <div id="fpStatus" class="bio-feedback-text">Place finger on Mantra optical sensor</div>
+            <div class="bio-match" id="fingerprintMatch" hidden>
+              <div class="bio-match-head">
+                <span class="bio-match-label">Match vs your enrolment</span>
+                <span class="bio-match-value" id="fingerprintMatchValue">—</span>
+              </div>
+              <div class="bio-match-track"><div class="bio-match-fill" id="fingerprintMatchBar"></div></div>
+              <div class="bio-match-note" id="fingerprintMatchNote"></div>
             </div>
           </div>
         </div>
@@ -234,20 +271,6 @@
               </div>
             </div>
 
-            <!-- Fingerprint Score -->
-            <div class="score-item" id="scoreItemFp">
-              <div class="score-item-label">
-                <span>Fingerprint Minutiae</span>
-                <span>Gate: 50%</span>
-              </div>
-              <div class="score-item-value">
-                <span id="valFpScore">0%</span>
-              </div>
-              <div class="score-bar-track">
-                <div class="score-bar-fill" id="barFpScore" style="width: 0%;"></div>
-              </div>
-            </div>
-
             <!-- Voice Score -->
             <div class="score-item" id="scoreItemVoice">
               <div class="score-item-label">
@@ -259,6 +282,20 @@
               </div>
               <div class="score-bar-track">
                 <div class="score-bar-fill" id="barVoiceScore" style="width: 0%;"></div>
+              </div>
+            </div>
+
+            <!-- Fingerprint Score -->
+            <div class="score-item" id="scoreItemFp">
+              <div class="score-item-label">
+                <span>Fingerprint Minutiae</span>
+                <span>Gate: 50%</span>
+              </div>
+              <div class="score-item-value">
+                <span id="valFpScore">0%</span>
+              </div>
+              <div class="score-bar-track">
+                <div class="score-bar-fill" id="barFpScore" style="width: 0%;"></div>
               </div>
             </div>
 
@@ -284,7 +321,7 @@
             🔒 Authenticate Biometrics & Verify
           </button>
           <p style="font-size: 0.8rem; color: var(--text-dim); margin-top: 0.6rem;">
-            Voter must pass Face (>=60%), Fingerprint (>=50%), and Voice (>=50%) to receive the 2FA ballot OTP.
+            Voter must pass Face (>=60%), Voice (>=50%), and Fingerprint (>=50%) to receive the 2FA ballot OTP.
           </p>
         </div>
 
@@ -437,11 +474,78 @@
       if (faceCaptured) scorer.face();
     });
 
+    // ── Finger Selector & Presets ──
+    function selectFinger(id) {
+      fingerprintCapture.setFingerId(id);
+      document.querySelectorAll('#fingerChoiceGroup .finger-opt-btn').forEach((btn) => {
+        const isCurrent = Number(btn.dataset.fingerId) === id;
+        btn.classList.toggle('btn--primary', isCurrent);
+        btn.classList.toggle('btn--outline', !isCurrent);
+      });
+      const fingerNames = { 1: 'Thumb (F1)', 2: 'Index (F2)', 3: 'Middle (F3)', 4: 'Ring (F4)' };
+      document.getElementById('fpStatus').className = 'bio-feedback-text';
+      document.getElementById('fpStatus').textContent = `${fingerNames[id] || 'Finger'} selected. Place finger on Mantra optical sensor.`;
+    }
+
+    async function loadSampleFp(id, label) {
+      try {
+        const res = await fetch(`/static/fingerprints/sample_fp_${id}.png`);
+        const blob = await res.blob();
+        const reader = new FileReader();
+        reader.onload = async function() {
+          const base64 = reader.result;
+          document.getElementById('fpImageData').value = base64;
+          
+          const preview = document.getElementById('fpPreviewImg');
+          preview.src = base64;
+          preview.style.display = 'block';
+          document.getElementById('fpPlaceholder').style.display = 'none';
+
+          fpCaptured = true;
+          document.getElementById('fpCard').classList.add('verified');
+          document.getElementById('fpBadge').className = 'bio-badge pass';
+          document.getElementById('fpBadge').textContent = '✓ Loaded';
+          document.getElementById('fpStatus').className = 'bio-feedback-text success';
+          document.getElementById('fpStatus').textContent = `✓ Fingerprint sample (${label}) loaded for verification!`;
+          scorer.fingerprint();
+        };
+        reader.readAsDataURL(blob);
+      } catch (err) {
+        alert('Failed to load sample fingerprint: ' + err.message);
+      }
+    }
+
+    function handleFpUpload(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = async function() {
+        const base64 = reader.result;
+        document.getElementById('fpImageData').value = base64;
+        
+        const preview = document.getElementById('fpPreviewImg');
+        preview.src = base64;
+        preview.style.display = 'block';
+        document.getElementById('fpPlaceholder').style.display = 'none';
+
+        fpCaptured = true;
+        document.getElementById('fpCard').classList.add('verified');
+        document.getElementById('fpBadge').className = 'bio-badge pass';
+        document.getElementById('fpBadge').textContent = '✓ Uploaded';
+        document.getElementById('fpStatus').className = 'bio-feedback-text success';
+        document.getElementById('fpStatus').textContent = `✓ Fingerprint image (${file.name}) uploaded for verification!`;
+        scorer.fingerprint();
+      };
+      reader.readAsDataURL(file);
+    }
+
     // ── Mantra Fingerprint Verification ──
     document.getElementById('mantraScanBtn').addEventListener('click', async () => {
       const result = await fingerprintCapture.scan();
       fpCaptured = Boolean(result && result.success);
-      if (fpCaptured) scorer.fingerprint();
+      if (result && result.success) {
+        await scorer.fingerprint();
+      }
     });
 
 
@@ -469,6 +573,16 @@
         return;
       }
 
+      if (!faceCaptured && !document.getElementById('faceImageData').value) {
+        alert('Face Recognition Required: Please start camera and verify your facial snapshot.');
+        return;
+      }
+
+      if (!voiceBlob) {
+        alert('Voice Recognition Required: Please click the microphone and record your verification voice phrase.');
+        return;
+      }
+
       if (!document.getElementById('fpImageData').value && !fpCaptured) {
         alert('Fingerprint Required: Please scan your fingerprint on Mantra MFS110 or select a test print.');
         return;
@@ -484,13 +598,19 @@
 
       try {
         const res = await fetch('/authenticate', { method: 'POST', body: formData });
-        const json = await res.json();
+        let json;
+        try {
+          json = await res.json();
+        } catch (parseErr) {
+          const rawText = await res.text().catch(() => '');
+          throw new Error(rawText ? (rawText.length > 200 ? rawText.slice(0, 200) + '...' : rawText) : `Server responded with HTTP ${res.status} (${res.statusText})`);
+        }
 
         // Update Live Biometric Score Breakdown Card
         scoreCard.style.display = 'block';
         updateScoreMeter('Face', json.face_score, 60);
-        updateScoreMeter('Fp', json.fp_score, 50);
         updateScoreMeter('Voice', json.voice_score, 50);
+        updateScoreMeter('Fp', json.fp_score, 50);
         updateScoreMeter('Fused', json.fused_score, 60);
 
         if (json.is_duplicate || json.is_duplicate_vote) {
@@ -512,11 +632,17 @@
           document.getElementById('overallDecisionPill').textContent = '✓ Tri-Modal Biometrics Passed';
 
           document.getElementById('otpPromptMessage').innerHTML = 
-            `All 3 Biometrics Verified with High Precision! A 6-digit 2FA OTP has been dispatched to <strong>${json.masked_email}</strong>.`;
+            `All 3 Biometrics Verified with High Precision! A 6-digit 2FA OTP has been dispatched to <strong>${json.masked_email || 'your registered email'}</strong>. Please check your email inbox and enter the 6-digit code below to unlock your ballot:`;
           document.getElementById('otpSection').style.display = 'block';
           document.getElementById('mainAuthAction').style.display = 'none';
 
           setupOtpDigitInputs();
+          for (let i = 1; i <= 6; i++) {
+            const box = document.getElementById('otpDigit' + i);
+            if (box) box.value = '';
+          }
+          const firstBox = document.getElementById('otpDigit1');
+          if (firstBox) firstBox.focus();
         } else if (json.status === 'success') {
           // Direct ballot redirect if OTP is disabled
           window.location.href = json.redirect || '/vote';
@@ -532,7 +658,13 @@
           submitBtn.textContent = '🔒 Authenticate Biometrics & Verify';
         }
       } catch (err) {
-        alert('Server communication error during authentication');
+        let detail = err.message || '';
+        if (detail.includes('Failed to fetch') || detail.includes('NetworkError') || detail.includes('Load failed')) {
+          detail = 'Could not connect to backend server. Please ensure "python app.py" is running in your terminal.';
+        }
+        dupAlert.style.display = 'flex';
+        dupHead.textContent = 'SYSTEM COMMUNICATION ERROR';
+        dupBody.textContent = detail || 'Server communication error during authentication. Check server status.';
         submitBtn.disabled = false;
         submitBtn.textContent = '🔒 Authenticate Biometrics & Verify';
       }

@@ -17,9 +17,10 @@ VOTER = {
 
 
 class BiometricServiceTests(unittest.TestCase):
+    @patch("services.biometric_service.verify_voice", return_value=(True, 72.0))
     @patch("services.biometric_service.detect_fingerprint_owner")
     @patch("services.biometric_service.compare_faces", return_value=(False, 40.0, None))
-    def test_impersonation_stops_further_biometric_checks(self, _face, detect_owner):
+    def test_impersonation_stops_further_biometric_checks(self, _face, detect_owner, _voice):
         detect_owner.return_value = (
             True,
             {"name": "Real Owner", "aadhaar_number": "XXXX-XXXX-9999"},
@@ -36,7 +37,7 @@ class BiometricServiceTests(unittest.TestCase):
         verify_fp.assert_not_called()
         self.assertTrue(result.impersonating)
         self.assertEqual(result.fp_score, 0.0)
-        self.assertIsNone(result.voice_score)
+        self.assertEqual(result.voice_score, 72.0)
         self.assertIn("Real Owner", result.reason)
         self.assertIn("XXXX-XXXX-9999", result.reason)
 

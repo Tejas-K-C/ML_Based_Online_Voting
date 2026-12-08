@@ -20,6 +20,7 @@
     <div class="nav-links">
       <a href="/register" class="nav-link">Register</a>
       <a href="/authenticate" class="nav-link">Cast Vote</a>
+      <a href="/fingerprint-demo" class="nav-link">Fingerprint Demo</a>
       <a href="/results" class="nav-link">Results</a>
       <div class="nav-status-pill">
         <span class="status-dot"></span>
@@ -40,8 +41,8 @@
       </h1>
       <p class="hero-sub">
         Guaranteed single-person voting with zero impersonation and strict duplicate prevention using 
-        <strong>Facial Recognition</strong>, <strong>Mantra MFS110 Optical Fingerprints</strong>, and 
-        <strong>Speaker Voice Identification</strong> fused via Machine Learning.
+        <strong>Facial Recognition</strong>, <strong>Speaker Voice Identification</strong>, and 
+        <strong>Mantra MFS110 Optical Fingerprints</strong> fused via Machine Learning.
       </p>
 
       <!-- Main Action Cards -->
@@ -49,7 +50,7 @@
         <a href="/register" class="hero-feature-card">
           <div class="feature-icon-wrap" style="color: var(--cyan);">👤</div>
           <h3>Register Voter</h3>
-          <p>Enrol your face profile, optical fingerprint on Mantra MFS110, and unique vocal tract voiceprint into the secure database.</p>
+          <p>Enrol your face profile, unique vocal tract voiceprint, and optical fingerprint on Mantra MFS110 into the secure database.</p>
           <span style="color: var(--cyan); font-size: 0.85rem; font-weight: 600; margin-top: 1rem; display: inline-flex; align-items: center; gap: 0.3rem;">
             Enrol Identity →
           </span>
@@ -96,23 +97,23 @@
 
           <div class="score-item">
             <div class="score-item-label">
-              <span>Modality 2: Fingerprint</span>
-              <span style="color: var(--cyan);">Gate >= 50%</span>
-            </div>
-            <div class="score-item-value">Mantra MFS110 <span class="score-item-thresh">L1 Optical</span></div>
-            <p style="font-size: 0.78rem; color: var(--text-sub); margin-top: 0.4rem;">
-              Optical sensor capture, SIFT minutiae extraction, and 1:N duplicate fingerprint block.
-            </p>
-          </div>
-
-          <div class="score-item">
-            <div class="score-item-label">
-              <span>Modality 3: Voice</span>
+              <span>Modality 2: Voice</span>
               <span style="color: var(--cyan);">Gate >= 50%</span>
             </div>
             <div class="score-item-value">Speaker Voiceprint <span class="score-item-thresh">44-D Timbre</span></div>
             <p style="font-size: 0.78rem; color: var(--text-sub); margin-top: 0.4rem;">
               MFCC vocal tract timbre, pitch F0 analysis, silence rejection, and vocal duplicate block.
+            </p>
+          </div>
+
+          <div class="score-item">
+            <div class="score-item-label">
+              <span>Modality 3: Fingerprint</span>
+              <span style="color: var(--cyan);">Gate >= 50%</span>
+            </div>
+            <div class="score-item-value">Mantra MFS110 <span class="score-item-thresh">L1 Optical</span></div>
+            <p style="font-size: 0.78rem; color: var(--text-sub); margin-top: 0.4rem;">
+              Optical sensor capture, SIFT minutiae extraction, and 1:N duplicate fingerprint block.
             </p>
           </div>
         </div>

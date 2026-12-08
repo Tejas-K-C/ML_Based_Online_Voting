@@ -38,12 +38,25 @@ class FingerprintCheck:
 
 
 def check_registration_fingerprint(
-    image_input, nm_points=None, q_score=None
+    image_input=None,
+    nm_points=None,
+    q_score=None,
+    thumb_input=None,
+    index_input=None,
 ) -> FingerprintCheck:
-    """Enrols a fingerprint and checks it against existing registrations."""
-    template = enroll_fingerprint(
-        image_input=image_input, nm_points=nm_points, q_score=q_score
-    )
+    """Enrols a fingerprint (single or dual-finger) and checks it against existing registrations."""
+    if thumb_input or index_input:
+        template = enroll_fingerprint(
+            thumb_input=thumb_input,
+            index_input=index_input,
+            nm_points=nm_points,
+            q_score=q_score,
+        )
+    else:
+        template = enroll_fingerprint(
+            image_input=image_input, nm_points=nm_points, q_score=q_score
+        )
+
     if template is None:
         return FingerprintCheck(
             message="Fingerprint enrolment failed. Please provide a fingerprint scan or image."

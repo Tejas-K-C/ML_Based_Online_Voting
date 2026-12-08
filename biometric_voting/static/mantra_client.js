@@ -1,6 +1,6 @@
 /**
  * static/mantra_client.js
- * Client-side integration for Mantra MFS110 / MFS100 Optical Fingerprint Scanners.
+ * Client-side integration for Mantra MFS110 Optical Fingerprint Scanners.
  * Supports direct UIDAI RD Service communication (ports 11100-11105),
  * Mantra Client Service (port 8004), and Flask backend proxy fallback.
  */
@@ -15,6 +15,16 @@ class MantraScanner {
     this.onDuplicateDetected = options.onDuplicateDetected || null;
     this.activePort = null;
     this.isReady = false;
+    this.subjectId = 1;
+    this.fingerId = 1;
+  }
+
+  setFingerId(id) {
+    this.fingerId = id;
+  }
+
+  setSubjectId(id) {
+    this.subjectId = parseInt(id, 10) || 1;
   }
 
   /**
@@ -64,10 +74,14 @@ class MantraScanner {
    * Captures fingerprint from Mantra scanner.
    * Tries local RD Service first; falls back to backend capture proxy.
    */
-  async capture(fingerId = null, claimedAadhaar = null) {
+  async capture(fingerId = null, claimedAadhaar = null, subjectId = null) {
     const activeFingerId = (fingerId !== null && fingerId !== undefined) ? fingerId : (this.fingerId || 1);
     const aadhaarInput = document.getElementById('aadhaar');
     const activeAadhaar = claimedAadhaar || (aadhaarInput ? aadhaarInput.value.trim() : null);
+    const subjectSelect = document.getElementById('mantraSubjectSelect');
+    const activeSubjectId = (subjectId !== null && subjectId !== undefined)
+      ? (parseInt(subjectId, 10) || 1)
+      : (subjectSelect ? (parseInt(subjectSelect.value, 10) || 1) : (this.subjectId || 1));
 
     // 1. Check device status from backend first
     const status = await this.checkDeviceStatus();
@@ -97,7 +111,8 @@ class MantraScanner {
             pid_xml: xmlText,
             action_type: this.actionType,
             finger_id: activeFingerId,
-            claimed_aadhaar: activeAadhaar
+            claimed_aadhaar: activeAadhaar,
+            subject_id: activeSubjectId
           })
         });
         const contentType = procRes.headers.get('content-type') || '';
@@ -126,7 +141,8 @@ class MantraScanner {
           body: JSON.stringify({
             action_type: this.actionType,
             finger_id: activeFingerId,
-            claimed_aadhaar: activeAadhaar
+            claimed_aadhaar: activeAadhaar,
+            subject_id: activeSubjectId
           })
         });
         const contentType = res.headers.get('content-type') || '';

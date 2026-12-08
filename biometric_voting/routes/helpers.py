@@ -43,6 +43,21 @@ def fingerprint_input():
     return None
 
 
+def dual_fingerprint_input():
+    """Extracts Thumb and Index fingerprints from uploads or form fields."""
+    thumb = request.form.get("fingerprint_thumb_data") or request.form.get("thumb_image")
+    index = request.form.get("fingerprint_index_data") or request.form.get("index_image")
+    if not thumb and request.files.get("fingerprint_thumb"):
+        raw = request.files.get("fingerprint_thumb").read()
+        if raw:
+            thumb = raw
+    if not index and request.files.get("fingerprint_index"):
+        raw = request.files.get("fingerprint_index").read()
+        if raw:
+            index = raw
+    return thumb, index
+
+
 def face_input():
     """Extracts a face image from an upload or the base64 form field."""
     upload = request.files.get("face_image")

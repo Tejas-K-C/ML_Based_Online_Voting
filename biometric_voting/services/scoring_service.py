@@ -23,7 +23,7 @@ from modules.face_module import best_face_match, compare_faces
 from modules.fingerprint_module import best_fingerprint_match, verify_fingerprint
 from modules.voice_module import best_voice_match, verify_voice
 
-MODALITIES = ("face", "fingerprint", "voice")
+MODALITIES = ("face", "voice", "fingerprint")
 MODES = ("authenticate", "register")
 
 
@@ -45,9 +45,9 @@ def score_modality(
 
     if modality == "face":
         return _score_face(mode, voter, aadhaar, face)
-    if modality == "fingerprint":
-        return _score_fingerprint(mode, voter, aadhaar, fingerprint)
-    return _score_voice(mode, voter, aadhaar, voice)
+    if modality == "voice":
+        return _score_voice(mode, voter, aadhaar, voice)
+    return _score_fingerprint(mode, voter, aadhaar, fingerprint)
 
 
 # ── Face ────────────────────────────────────────────────────────

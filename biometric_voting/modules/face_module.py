@@ -19,7 +19,6 @@ Design notes
 
 from __future__ import annotations
 
-import io
 import os
 import pickle
 import re
@@ -45,6 +44,7 @@ from config import (
     settings,
 )
 from modules.common import (
+    AllowListedUnpickler,
     as_embedding_list,
     best_similarity,
     cosine_similarity as _cosine_similarity,
@@ -52,6 +52,7 @@ from modules.common import (
     mask_aadhaar,
     normalize_aadhaar,
     normalize_vector,
+    safe_unpickle,
 )
 
 try:  # InsightFace is optional; the Haar-cascade fallback still works without it.
@@ -208,55 +209,12 @@ def _pack_snapshot(
     )
 
 
-class _TemplateUnpickler(pickle.Unpickler):
-    """Unpickler restricted to plain containers and numpy numeric arrays.
-
-    Face templates live in the database, and one duplicate-check path can also
-    receive browser-supplied bytes. Unpickling is unavoidable for backward
-    compatibility, so this unpickler only allows the globals a stored numeric
-    template needs. A crafted pickle cannot reach ``os``, ``subprocess``, or
-    ``builtins.eval``.
-    """
-
-    _ALLOWED_GLOBALS = {
-        ("numpy", "ndarray"),
-        ("numpy", "dtype"),
-        ("numpy", "float16"),
-        ("numpy", "float32"),
-        ("numpy", "float64"),
-        ("numpy", "int8"),
-        ("numpy", "int16"),
-        ("numpy", "int32"),
-        ("numpy", "int64"),
-        ("numpy", "uint8"),
-        ("numpy", "uint16"),
-        ("numpy", "uint32"),
-        ("numpy", "uint64"),
-        ("numpy", "bool_"),
-        ("numpy.core.multiarray", "_reconstruct"),
-        ("numpy.core.multiarray", "scalar"),
-        ("numpy._core.multiarray", "_reconstruct"),
-        ("numpy._core.multiarray", "scalar"),
-        ("builtins", "list"),
-        ("builtins", "dict"),
-        ("builtins", "tuple"),
-        ("builtins", "set"),
-        ("builtins", "frozenset"),
-        ("builtins", "slice"),
-        ("builtins", "complex"),
-        ("collections", "OrderedDict"),
-    }
-
-    def find_class(self, module: str, name: str):
-        if (module, name) not in self._ALLOWED_GLOBALS:
-            raise pickle.UnpicklingError(
-                f"Disallowed pickle global: {module}.{name}"
-            )
-        return super().find_class(module, name)
+class _TemplateUnpickler(AllowListedUnpickler):
+    """Backwards-compatible alias for the shared allow-listed unpickler."""
 
 
 def _safe_unpickle(raw: Any):
-    return _TemplateUnpickler(io.BytesIO(raw)).load()
+    return safe_unpickle(raw, label="face template")
 
 
 def _unpack_template(stored_bytes) -> Tuple[List[np.ndarray], Optional[str], bool]:
@@ -488,16 +446,28 @@ def _get_face_embedding(frame) -> Tuple[Optional[np.ndarray], Optional[np.ndarra
 
 
 def _calibrate_face_score(cos_sim: float) -> float:
-    """Maps an ArcFace cosine similarity in [-1, 1] to a 0-100 confidence score."""
+    """Maps a cosine similarity in [-1, 1] to a 0-100 confidence score.
+
+    For ArcFace 512-D embeddings, genuine same-person pairs have cosine >= 0.35
+    and different-person pairs typically 0.0-0.25. Map accordingly:
+    - cos <= 0.0  -> 0%
+    - cos = 0.20  -> ~20%
+    - cos = 0.30  -> ~40%
+    - cos = 0.45  -> ~65%   (crosses the 65% dup gate here)
+    - cos = 0.60  -> ~85%
+    - cos >= 0.75 -> 95-100%
+    """
     if cos_sim <= 0:
         return 0.0
-    if cos_sim < 0.25:
-        return round(float(cos_sim / 0.25 * 40.0), 2)
-    if cos_sim < 0.40:
-        return round(float(40.0 + (cos_sim - 0.25) / 0.15 * 25.0), 2)
+    if cos_sim < 0.20:
+        return round(float(cos_sim / 0.20 * 20.0), 2)
+    if cos_sim < 0.35:
+        return round(float(20.0 + (cos_sim - 0.20) / 0.15 * 25.0), 2)
+    if cos_sim < 0.55:
+        return round(float(45.0 + (cos_sim - 0.35) / 0.20 * 30.0), 2)
     if cos_sim < 0.70:
-        return round(float(65.0 + (cos_sim - 0.40) / 0.30 * 30.0), 2)
-    return round(float(min(100.0, 95.0 + (cos_sim - 0.70) / 0.30 * 5.0)), 2)
+        return round(float(75.0 + (cos_sim - 0.55) / 0.15 * 15.0), 2)
+    return round(float(min(100.0, 90.0 + (cos_sim - 0.70) / 0.30 * 10.0)), 2)
 
 
 def _check_liveness(frames_list: Sequence[np.ndarray], num_frames: int = 10):

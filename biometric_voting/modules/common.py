@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import base64
 import binascii
+import io
 import os
+import pickle
 import re
 from typing import Any, Sequence
 
@@ -12,6 +14,67 @@ import cv2
 import numpy as np
 
 ArrayLike = Any
+
+# Globals a numeric biometric template can legitimately need. Anything else
+# (``os.system``, ``builtins.eval``, ``subprocess.Popen``, ...) is rejected so a
+# crafted or corrupted template cannot execute code.
+_ALLOWED_PICKLE_GLOBALS = {
+    ("numpy", "ndarray"),
+    ("numpy", "dtype"),
+    ("numpy", "float16"),
+    ("numpy", "float32"),
+    ("numpy", "float64"),
+    ("numpy", "int8"),
+    ("numpy", "int16"),
+    ("numpy", "int32"),
+    ("numpy", "int64"),
+    ("numpy", "uint8"),
+    ("numpy", "uint16"),
+    ("numpy", "uint32"),
+    ("numpy", "uint64"),
+    ("numpy", "bool_"),
+    ("numpy.core.multiarray", "_reconstruct"),
+    ("numpy.core.multiarray", "scalar"),
+    ("numpy._core.multiarray", "_reconstruct"),
+    ("numpy._core.multiarray", "scalar"),
+    ("builtins", "list"),
+    ("builtins", "dict"),
+    ("builtins", "tuple"),
+    ("builtins", "set"),
+    ("builtins", "frozenset"),
+    ("builtins", "slice"),
+    ("builtins", "complex"),
+    ("collections", "OrderedDict"),
+}
+
+
+class AllowListedUnpickler(pickle.Unpickler):
+    """Unpickler restricted to plain containers and numpy numeric arrays.
+
+    Stored templates must stay loadable, but some paths also unpickle bytes
+    supplied by a browser. Whitelisting globals keeps legacy templates working
+    while blocking arbitrary object construction.
+    """
+
+    def find_class(self, module: str, name: str):
+        if (module, name) not in _ALLOWED_PICKLE_GLOBALS:
+            raise pickle.UnpicklingError(f"Disallowed pickle global: {module}.{name}")
+        return super().find_class(module, name)
+
+
+def safe_unpickle(raw: Any, *, label: str = "template") -> Any:
+    """Unpickles numeric templates through :class:`AllowListedUnpickler`."""
+    if not isinstance(raw, (bytes, bytearray, memoryview)):
+        raise TypeError(f"{label} payload must be bytes, got {type(raw).__name__}")
+    return AllowListedUnpickler(io.BytesIO(bytes(raw))).load()
+
+
+def matches_claimed(voter_aadhaar: Any, claimed_aadhaar: Any) -> bool:
+    """True when the matched voter is the claimant (digits-only comparison)."""
+    claimed = normalize_aadhaar(claimed_aadhaar)
+    if not claimed:
+        return False
+    return normalize_aadhaar(voter_aadhaar) == claimed
 
 
 def mask_aadhaar(aadhaar: Any, visible_digits: int = 4) -> str:

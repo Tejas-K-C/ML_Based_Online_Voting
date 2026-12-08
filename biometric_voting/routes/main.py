@@ -27,3 +27,8 @@ def results():
         total_voted=total_voted,
         turnout=turnout,
     )
+
+
+@main_bp.route("/fingerprint-demo")
+def fingerprint_demo():
+    return render_template("fingerprint_demo.html")

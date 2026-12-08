@@ -47,7 +47,7 @@
 
     /** Clears every meter, e.g. when the Aadhaar identity changes. */
     reset() {
-      ['face', 'fingerprint', 'voice'].forEach((modality) => {
+      ['face', 'voice', 'fingerprint'].forEach((modality) => {
         const box = byId(modality + 'Match');
         if (!box) return;
         box.hidden = true;

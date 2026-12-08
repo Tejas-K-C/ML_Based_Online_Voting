@@ -121,9 +121,26 @@ class Settings:
     fingerprint_hardware: bool = _env_bool("FINGERPRINT_HARDWARE", False)
     fingerprint_serial_port: str = _env("FINGERPRINT_SERIAL_PORT", "/dev/ttyUSB0")
 
+    # Fingerprint enrolment quality gate. A blank platen, sensor noise, or a
+    # smeared scan can produce SIFT keypoints, so enrolment also checks ridge
+    # contrast and local orientation coherence before storing a template.
+    fingerprint_min_size: int = _env_int("FINGERPRINT_MIN_SIZE", 100)
+    fingerprint_min_contrast: float = _env_float("FINGERPRINT_MIN_CONTRAST", 20.0)
+    fingerprint_min_descriptors: int = _env_int("FINGERPRINT_MIN_DESCRIPTORS", 25)
+    fingerprint_min_coherence: float = _env_float("FINGERPRINT_MIN_COHERENCE", 0.45)
+    # Minimum RANSAC inliers (geometric evidence) before a comparison may pass.
+    fingerprint_min_auth_inliers: int = _env_int("FINGERPRINT_MIN_AUTH_INLIERS", 12)
+
+    # Keep a minimum duration to give the speaker encoder enough speech.
+    voice_min_seconds: float = _env_float("VOICE_MIN_SECONDS", 0.6)
+    voice_model_cache_dir: str = _env(
+        "VOICE_MODEL_CACHE_DIR", os.path.join(BASE_DIR, "models", "ecapa_tdnn")
+    )
+
     # Mantra MFS110 capture quality gates (values reported by the RD Service)
     mantra_min_quality_score: float = _env_float("MANTRA_MIN_QUALITY_SCORE", 50)
     mantra_min_minutiae: int = _env_int("MANTRA_MIN_MINUTIAE", 20)
+    mantra_allow_rd_fallback: bool = _env_bool("MANTRA_ALLOW_RD_FALLBACK", True)
 
     # Voting
     candidates: Tuple[str, ...] = _env_list(
@@ -197,6 +214,13 @@ FUSION_THRESHOLD = settings.fusion_threshold
 ML_CONFIDENCE_MIN = settings.ml_confidence_min
 FINGERPRINT_DUPLICATE_THRESHOLD = settings.fingerprint_duplicate_threshold
 VOICE_DUPLICATE_THRESHOLD = settings.voice_duplicate_threshold
+FINGERPRINT_MIN_SIZE = settings.fingerprint_min_size
+FINGERPRINT_MIN_CONTRAST = settings.fingerprint_min_contrast
+FINGERPRINT_MIN_DESCRIPTORS = settings.fingerprint_min_descriptors
+FINGERPRINT_MIN_COHERENCE = settings.fingerprint_min_coherence
+FINGERPRINT_MIN_AUTH_INLIERS = settings.fingerprint_min_auth_inliers
+VOICE_MIN_SECONDS = settings.voice_min_seconds
+VOICE_MODEL_CACHE_DIR = settings.voice_model_cache_dir
 FACE_DUPLICATE_THRESHOLD = settings.face_duplicate_threshold
 
 FACE_SAMPLES_NEEDED = settings.face_samples_needed
@@ -211,6 +235,7 @@ FACE_WEBCAM_MIN_CONSISTENCY = settings.face_webcam_min_consistency
 
 MANTRA_MIN_QUALITY_SCORE = settings.mantra_min_quality_score
 MANTRA_MIN_MINUTIAE = settings.mantra_min_minutiae
+MANTRA_ALLOW_RD_FALLBACK = settings.mantra_allow_rd_fallback
 
 CANDIDATES = list(settings.candidates)
 

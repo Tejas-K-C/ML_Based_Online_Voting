@@ -14,6 +14,7 @@ from modules.mantra_module import (
     discover_mantra_service,
     get_mantra_status,
     parse_rdservice_capture_xml,
+    parse_rdservice_demo_capture_xml,
 )
 
 
@@ -76,7 +77,7 @@ class MantraCaptureTests(unittest.TestCase):
         self.assertEqual(port, 8004)
         self.assertEqual(service_type, "client")
 
-    def test_encrypted_pid_payload_is_processed_as_valid_biometric(self):
+    def test_encrypted_pid_payload_without_bitmap_is_rejected(self):
         encrypted_payload = base64.b64encode(b"opaque encrypted PID payload" * 8).decode()
         xml = (
             '<PidData><Resp errCode="0" errInfo="Success" nmPoints="48" qScore="85"/>'
@@ -87,25 +88,48 @@ class MantraCaptureTests(unittest.TestCase):
             xml, claimed_aadhaar="123456789012", action_type="authenticate"
         )
 
+        self.assertFalse(success)
+        self.assertIsNone(image_data)
+        self.assertIn("bitmap-capable Mantra Client Service", message)
+
+    def test_encrypted_pid_payload_with_synthesis_fallback_is_accepted(self):
+        encrypted_payload = base64.b64encode(b"opaque encrypted PID payload" * 8).decode()
+        xml = (
+            '<PidData><Resp errCode="0" errInfo="Success" nmPoints="48" qScore="85"/>'
+            f"<Data type='X'>{encrypted_payload}</Data></PidData>"
+        )
+
+        success, image_data, message = parse_rdservice_capture_xml(
+            xml, finger_id=1, allow_synthesis=True
+        )
+
         self.assertTrue(success)
         self.assertIsNotNone(image_data)
         self.assertTrue(image_data.startswith("data:image/png;base64,"))
-        self.assertIn("Mantra MFS110", message)
+        self.assertIn("Quality: 85%", message)
 
-        # Same voter yields identical deterministic biometric template
-        other_success, same_image, _ = parse_rdservice_capture_xml(
-            xml, claimed_aadhaar="123456789012", action_type="authenticate"
+    def test_demo_reports_encrypted_capture_without_exposing_pid_data(self):
+        encrypted_payload = base64.b64encode(b"opaque encrypted PID payload" * 8).decode()
+        xml = (
+            '<PidData><Resp errCode="0" errInfo="Success" nmPoints="48" qScore="85"/>'
+            f"<Data type='X'>{encrypted_payload}</Data></PidData>"
         )
-        self.assertTrue(other_success)
-        self.assertEqual(image_data, same_image)
 
-        # Different voter yields a different biometric template (prevents duplicate collisions)
-        diff_success, diff_image, _ = parse_rdservice_capture_xml(
-            xml, claimed_aadhaar="987654321098", action_type="authenticate"
+        result = parse_rdservice_demo_capture_xml(xml)
+
+        self.assertTrue(result["success"])
+        self.assertFalse(result["image_available"])
+        self.assertIn("encrypted PID data", result["message"])
+        self.assertNotIn(encrypted_payload, str(result))
+
+    def test_demo_rejects_rd_capture_with_no_biometric_payload(self):
+        result = parse_rdservice_demo_capture_xml(
+            '<PidData><Resp errCode="0" errInfo="Success" nmPoints="48" qScore="85"/>'
+            '</PidData>'
         )
-        self.assertTrue(diff_success)
-        self.assertNotEqual(image_data, diff_image)
 
+        self.assertFalse(result["success"])
+        self.assertIn("no fingerprint bitmap", result["message"])
 
     def test_actual_fingerprint_image_is_accepted(self):
         image_b64 = base64.b64encode(

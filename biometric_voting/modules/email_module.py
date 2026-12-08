@@ -172,6 +172,8 @@ def _send_email_helper(
                 "https://myaccount.google.com/apppasswords and update SMTP_PASSWORD."
             )
         print(f"[EMAIL ERROR] Failed to send email to {to_email}: {detail}")
+        print("[EMAIL FALLBACK] Server fallback: Displaying email and OTP code in console:")
+        _print_mock_email(to_email, sender, subject, plain_body)
         return False, detail
 
 

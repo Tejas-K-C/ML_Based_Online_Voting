@@ -12,6 +12,7 @@ import traceback
 from flask import Blueprint, jsonify, request
 
 from database.db import get_voter_by_aadhaar
+from modules.voice_module import VoiceModelUnavailable
 from routes.helpers import (
     aadhaar_validation_error,
     face_input,
@@ -65,6 +66,18 @@ def score_biometric():
             face=face_input(),
             fingerprint=fingerprint_input(),
             voice=voice_bytes(),
+        )
+    except VoiceModelUnavailable as error:
+        return (
+            jsonify(
+                {
+                    "status": "error",
+                    "modality": modality,
+                    "mode": mode,
+                    "message": str(error),
+                }
+            ),
+            503,
         )
     except Exception:  # pragma: no cover - defensive boundary
         traceback.print_exc()

@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fingerprint Demo — SecureVote</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+</head>
+<body>
+  <div class="bg-grid"></div>
+  <nav class="navbar">
+    <a href="/" class="nav-brand">
+      <div class="nav-logo-icon">🗳️</div>
+      <div class="nav-logo-text">Secure<span>Vote</span></div>
+    </a>
+    <div class="nav-links">
+      <a href="/register" class="nav-link">Register</a>
+      <a href="/authenticate" class="nav-link">Cast Vote</a>
+      <a href="/fingerprint-demo" class="nav-link active">Fingerprint Demo</a>
+    </div>
+  </nav>
+
+  <main class="main-wrapper">
+    <section class="glass-panel" style="max-width: 900px; margin: 0 auto;">
+      <div class="panel-header">
+        <span class="panel-badge cyan">Final-Year Project Demonstration</span>
+        <h1 class="panel-title">Fingerprint Integration Demo</h1>
+        <p class="panel-desc">
+          Demonstrate the MFS110 RD capture and the software image matcher as two
+          separate paths. Neither demo changes voter records.
+        </p>
+      </div>
+
+      <div class="score-breakdown-card" style="text-align:left;">
+        <h2>1. Live MFS110 RD Service</h2>
+        <p>
+          This asks the connected scanner to perform a real capture. MFS110 L1 optical
+          RD responses capture high-resolution minutiae for verification.
+          Captures are discarded.
+        </p>
+        <button type="button" class="btn btn--primary" id="mantraDemoBtn">
+          Capture demo scan
+        </button>
+        <div class="bio-feedback-text" id="mantraDemoStatus" role="status" aria-live="polite">
+          Ready. Place a finger on the connected MFS110 when prompted.
+        </div>
+      </div>
+
+      <div class="score-breakdown-card" style="text-align:left;">
+        <h2>2. Software Matcher (Bundled Test Images)</h2>
+        <p>
+          These fixed sample images exercise the app's computer-vision matcher.
+          They are not captures from the live scanner and are not voter data.
+        </p>
+        <div class="btn-group-row">
+          <button type="button" class="btn btn--outline" data-scenario="same">
+            Compare same sample
+          </button>
+          <button type="button" class="btn btn--outline" data-scenario="different">
+            Compare different samples
+          </button>
+        </div>
+        <div class="bio-feedback-text" id="matcherDemoStatus" role="status" aria-live="polite">
+          Choose a sample comparison to run.
+        </div>
+      </div>
+
+      <p class="bio-feedback-text error">
+        Demo only: this page does not enroll or authenticate voters, and it does
+        not make the encrypted RD response matchable.
+      </p>
+    </section>
+  </main>
+
+  <script>
+    const mantraButton = document.getElementById('mantraDemoBtn');
+    const mantraStatus = document.getElementById('mantraDemoStatus');
+    const matcherStatus = document.getElementById('matcherDemoStatus');
+
+    mantraButton.addEventListener('click', async () => {
+      mantraButton.disabled = true;
+      mantraStatus.className = 'bio-feedback-text warn';
+      mantraStatus.textContent = 'Waiting for the scanner...';
+      try {
+        const response = await fetch('/api/mantra/demo-capture', { method: 'POST' });
+        const result = await response.json();
+        mantraStatus.className = `bio-feedback-text ${result.success ? 'success' : 'error'}`;
+        mantraStatus.textContent = result.message || 'The scanner did not return a demo result.';
+        if (result.nm_points !== undefined && result.q_score !== undefined) {
+          mantraStatus.textContent += ` Quality: ${result.q_score}%; minutiae reported: ${result.nm_points}.`;
+        }
+      } catch (error) {
+        mantraStatus.className = 'bio-feedback-text error';
+        mantraStatus.textContent = `Could not contact the app: ${error.message}`;
+      } finally {
+        mantraButton.disabled = false;
+      }
+    });
+
+    document.querySelectorAll('[data-scenario]').forEach((button) => {
+      button.addEventListener('click', async () => {
+        document.querySelectorAll('[data-scenario]').forEach((item) => {
+          item.disabled = true;
+        });
+        matcherStatus.className = 'bio-feedback-text warn';
+        matcherStatus.textContent = 'Comparing bundled test images...';
+        try {
+          const response = await fetch('/api/demo/fingerprint-match', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ scenario: button.dataset.scenario })
+          });
+          const result = await response.json();
+          matcherStatus.className = `bio-feedback-text ${result.status === 'success' ? 'success' : 'error'}`;
+          if (result.status === 'success') {
+            matcherStatus.textContent = `Match: ${result.matched ? 'yes' : 'no'}; score: ${result.score}%; threshold: ${result.threshold}%. ${result.message}`;
+          } else {
+            matcherStatus.textContent = result.message || 'The sample comparison failed.';
+          }
+        } catch (error) {
+          matcherStatus.className = 'bio-feedback-text error';
+          matcherStatus.textContent = `Could not contact the app: ${error.message}`;
+        } finally {
+          document.querySelectorAll('[data-scenario]').forEach((item) => {
+            item.disabled = false;
+          });
+        }
+      });
+    });
+  </script>
+</body>
+</html>

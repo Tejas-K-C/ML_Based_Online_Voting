@@ -78,7 +78,12 @@ def main() -> None:
     """Starts the optional mobile tunnel and runs the development server."""
     if settings.enable_tunnel:
         start_tunnel_in_background(settings.port)
-    app.run(debug=settings.debug, host=settings.host, port=settings.port)
+    app.run(
+        debug=settings.debug,
+        host=settings.host,
+        port=settings.port,
+        use_reloader=False,
+    )
 
 
 def __getattr__(name):

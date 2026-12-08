@@ -5,6 +5,7 @@ from __future__ import annotations
 from flask import Flask
 
 from routes.authentication import authentication_bp
+from routes.demo import demo_bp
 from routes.main import main_bp
 from routes.mantra import mantra_bp
 from routes.mobile import mobile_bp
@@ -14,6 +15,7 @@ from routes.voting import voting_bp
 
 BLUEPRINTS = (
     main_bp,
+    demo_bp,
     mobile_bp,
     mantra_bp,
     registration_bp,

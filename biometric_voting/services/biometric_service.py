@@ -58,10 +58,10 @@ class BiometricEvaluation:
     def scores_payload(self) -> Dict[str, Optional[float]]:
         return {
             "face_score": round(self.face_score, 1),
-            "fp_score": round(self.fp_score, 1),
             "voice_score": (
                 round(self.voice_score, 1) if self.voice_score is not None else None
             ),
+            "fp_score": round(self.fp_score, 1),
             "fused_score": round(self.fused_score, 1),
         }
 
@@ -73,23 +73,27 @@ def evaluate_biometrics(
     fingerprint_input,
     voice_bytes: Optional[bytes],
 ) -> BiometricEvaluation:
-    """Runs fingerprint, face, voice, ML, and fusion checks for one voter."""
+    """Runs face, voice, fingerprint, ML, and fusion checks in sequence for one voter."""
     result = BiometricEvaluation(
         face_provided=face_input is not None,
         voice_provided=bool(voice_bytes),
         claimed_aadhaar=str(voter.get("aadhaar_number", "")),
     )
 
-    # Face is evaluated first so an impersonation alert can still report the
-    # face score, mirroring the original authentication flow.
+    # 1. Face Recognition
     _evaluate_face(result, voter, face_input)
+
+    # 2. Voice Recognition
+    _evaluate_voice(result, voter, voice_bytes)
+
+    # 3. Fingerprint Recognition
     _evaluate_fingerprint(result, voter, fingerprint_input)
 
     if result.impersonating:
         result.reason = _impersonation_reason(result)
         return result
 
-    _evaluate_voice(result, voter, voice_bytes)
+    # 4. Multi-Biometric Fusion & Final Decision
     _evaluate_fusion(result)
 
     result.reason = _build_failure_reason(result)
@@ -97,6 +101,11 @@ def evaluate_biometrics(
 
 
 def _evaluate_fingerprint(result, voter, fingerprint_input) -> None:
+    if not fingerprint_input:
+        result.fp_auth = False
+        result.fp_score = 0.0
+        return
+
     result.impersonating, result.fingerprint_owner = detect_fingerprint_owner(
         fingerprint_input, voter.get("aadhaar_number", "")
     )
@@ -191,11 +200,6 @@ def _evaluate_fusion(result) -> None:
             f"Face Match ({result.face_score}% < {FACE_THRESHOLD}%)"
         )
 
-    if not result.fp_auth or result.fp_score < FINGERPRINT_THRESHOLD:
-        result.failures.append(
-            f"Fingerprint ({result.fp_score}% < {FINGERPRINT_THRESHOLD}%)"
-        )
-
     if result.voice_required and not result.voice_provided:
         result.failures.append(
             "Voice Sample missing (Click microphone and speak verification phrase)"
@@ -209,6 +213,11 @@ def _evaluate_fusion(result) -> None:
     ):
         result.failures.append(
             f"Voiceprint ({result.voice_score}% < {VOICE_THRESHOLD}%)"
+        )
+
+    if not result.fp_auth or result.fp_score < FINGERPRINT_THRESHOLD:
+        result.failures.append(
+            f"Fingerprint ({result.fp_score}% < {FINGERPRINT_THRESHOLD}%)"
         )
 
     if result.fused_score < FUSION_THRESHOLD:

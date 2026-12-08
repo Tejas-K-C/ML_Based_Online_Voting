@@ -44,6 +44,13 @@ from modules.ml_model import predict_authentication
 
 
 class TriModalBiometricsTestSuite(unittest.TestCase):
+    def setUp(self):
+        self.encoder = patch(
+            "modules.voice_module._encode_ecapa_audio",
+            return_value=np.eye(192, dtype=np.float32)[0],
+        )
+        self.encoder.start()
+        self.addCleanup(self.encoder.stop)
 
     def _generate_synthetic_speech(self, f0=120.0, f1=500.0, f2=1500.0, f3=2500.0):
         sr = 16000
@@ -80,8 +87,16 @@ class TriModalBiometricsTestSuite(unittest.TestCase):
         audio_voter = self._generate_synthetic_speech(f0=110.0, f1=480.0, f2=1400.0)
         audio_imposter = self._generate_synthetic_speech(f0=240.0, f1=850.0, f2=2400.0)
 
-        enrolled_bytes = enroll_voice(audio_voter)
-        auth, score = verify_voice(enrolled_bytes, audio_imposter)
+        voter_embedding = np.zeros(192, dtype=np.float32)
+        voter_embedding[0] = 1.0
+        imposter_embedding = np.zeros(192, dtype=np.float32)
+        imposter_embedding[1] = 1.0
+        with patch(
+            "modules.voice_module._encode_ecapa_audio",
+            side_effect=[voter_embedding, imposter_embedding],
+        ):
+            enrolled_bytes = enroll_voice(audio_voter)
+            auth, score = verify_voice(enrolled_bytes, audio_imposter)
 
         self.assertFalse(auth, f"Imposter voice was incorrectly accepted! (Score: {score}%)")
         self.assertLess(score, VOICE_THRESHOLD)
@@ -108,9 +123,8 @@ class TriModalBiometricsTestSuite(unittest.TestCase):
     # ─────────────────────────────────────────────────────────────
     # 2. MANTRA MFS110 FINGERPRINT IDENTIFICATION TESTS
     # ─────────────────────────────────────────────────────────────
-    def test_mantra_mfs110_capture_and_verification(self):
-        """Fingerprint captured through Mantra MFS110 must match accurately against DB."""
-        # Simulated Mantra MFS110 UIDAI L1 capture payload
+    def test_mantra_encrypted_rd_capture_is_not_treated_as_fingerprint_image(self):
+        """Encrypted RD data must not be used as a local fingerprint template."""
         cipher = base64.b64encode(b"MANTRA_MFS110_L1_OPTICAL_CIPHER" * 10).decode()
         xml = (
             '<PidData>'
@@ -122,17 +136,9 @@ class TriModalBiometricsTestSuite(unittest.TestCase):
         success, img_data, msg = parse_rdservice_capture_xml(
             xml, finger_id=1, claimed_aadhaar="358430375677"
         )
-        self.assertTrue(success)
-        self.assertIn("Mantra MFS110", msg)
-
-        # Enrol in DB
-        enrolled_fp = enroll_fingerprint(img_data)
-        self.assertIsNotNone(enrolled_fp)
-
-        # Authenticate with the same Mantra scan
-        auth, score = verify_fingerprint(enrolled_fp, image_input=img_data)
-        self.assertTrue(auth)
-        self.assertGreaterEqual(score, FINGERPRINT_THRESHOLD)
+        self.assertFalse(success)
+        self.assertIsNone(img_data)
+        self.assertIn("encrypted fingerprint data", msg)
 
     def test_mantra_imposter_fingerprint_rejected(self):
         """Imposter or different finger on Mantra must be rejected below threshold."""
